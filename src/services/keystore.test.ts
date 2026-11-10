@@ -389,4 +389,107 @@ describe('The keystore', () => {
 			}
 		});
 	});
+
+	// TODO: un-skip when fixed
+	it.todo('does not encrypt updates to unauthenticated PRF keys injected into the encryption envelope.', async () => {
+		const privateData1: keystore.AsymmetricEncryptedContainer = jsonParseTaggedBinary(
+			'{"mainKey":{"publicKey":{"importKey":{"format":"raw","keyData":{"$b64u":"BLOz9XVZgYGrlg0vLSIWqNGyR6d5H2Djy9BlIb6bBhUIvRUSw9MU_CFmEwtDP9nRGZhQTdn0_rBmhUSvczY5Xq0"},"algorithm":{"name":"ECDH","namedCurve":"P-256"}}},"unwrapKey":{"format":"raw","unwrapAlgo":"AES-KW","unwrappedKeyAlgo":{"name":"AES-GCM","length":256}}},"prfKeys":[{"credentialId":{"$b64u":"L36kS042hbgmDGkvMt_8abWT0n93IxW5HQB5YKfq0W0nPZQDehu07Qk9L0Aw5C76"},"prfSalt":{"$b64u":"_JMrkAUh64gigXqI--DWoUlgP3zqTCLS2uQASAhutxA"},"hkdfSalt":{"$b64u":"j_sssVxuQMTXzzUj5899uAxVVIEf87FFT6Vrn-ckPxw"},"hkdfInfo":{"$b64u":"ZURpcGxvbWFzIFBSRg"},"algorithm":{"name":"AES-GCM","length":256},"keypair":{"publicKey":{"importKey":{"format":"raw","keyData":{"$b64u":"BAnaAJXU1ja9ddHcWBVqDpLBQWY4wF3KB1Av92rqFdfWx6XWKSzNLsgKlrZnLJN7xo3pOwhJTXAXqxowPykzvx8"},"algorithm":{"name":"ECDH","namedCurve":"P-256"}}},"privateKey":{"unwrapKey":{"format":"jwk","wrappedKey":{"$b64u":"FWhWa7XO_Mqjpr0FhyR_HZcJmgcpoPIsOSdPllVNmsGnnALJ6rj1278lxTW-HEOAsdxUK2K7njciF2e7L4nsGu0ZJ4LqsXkD7a47YLJ75hg9nH1kesbPunyS7rGBsVtKI9WxiZYxDwhiIqIPYRDGJbUXJQG-zunxo1KERsu4me_rsBmOuwqfesDvMllrm1wTY-R0h7UhIpFa2wTCXmW7pRPx3Pbvw7GAhWBBd6hpvWsUsOtCGSN9ujw6IUi5itB8xAcMCB2KbRuCicJa0MCsnyOOtUnsG-YzJFr4W-0FNT8UGvM"},"unwrapAlgo":{"name":"AES-GCM","iv":{"$b64u":"MbbvhJZyE8YP710b"}},"unwrappedKeyAlgo":{"name":"ECDH","namedCurve":"P-256"}}}},"unwrapKey":{"wrappedKey":{"$b64u":"mX8ltiUrf9mcAVNvGsGRPNApPznShZuT6OVVwGOhlN9jCVwTdfnibQ"},"unwrappingKey":{"deriveKey":{"algorithm":{"name":"ECDH"},"derivedKeyAlgorithm":{"name":"AES-KW","length":256}}}}}],"jwe":"eyJhbGciOiJBMjU2R0NNS1ciLCJlbmMiOiJBMjU2R0NNIiwiaXYiOiJHaVBvaHA3N2ZjTGdjQUk2IiwidGFnIjoiandra0JsZ3poNU9hQTlVRHZ2WjZZUSJ9.Yq3lXLcWG3r8BM3cJrSRnVoeTe8ExoOfx4G4-mDE-AQ.LIW70vnZ-sLVxOJN.ZfSpTX7wmo-wRjjTBzYkHThcFY4d3upjg19y3AeBfIxmwuu9OJA60bAk-_-e_-OWkeb1ucOyJej_W5-xvEZwoh-30yHxeZEG6iGL1QS__6RZ56EX-rgaGAG65A_AjF-On_7_4IGNY5wuAnmb3HEYdiMFSx-IA1vqox-cNjra7HPLYfpMJq7HABTTO0nnQkgp_K3kNrFazLXbMU97dL39UoYk0L6fAN6DLJi0ngaTO6SYS6jMZ6dIS45Bny0OkqLC51rBpMsvXvlCnKg-skmTuzovWqNepKRiSKwlfwXpRSal5bNDDK4U8pQkDD2qs93Stk5ZJgOL0enP-Ydq8XQ_E3nz-bUdnmmrNme5yqpdxF8UF61zQrG4oMGh9bi_rtA1-xnAp4S3pA53mS0G_3Z1fLEsk7Bl1gOWvxAQBIUetc0NePIl8JMm-3ayZiewK20JUfwYFgLPKJx2cPIBWJRVRYHVIMCvIKDJzQU9jnDQrv7njA2d0t3r_kXlw2w56rpWUixZhR6jivTOOf5tPN3zpBCgyMWiki7GBYBPnFcoLUfTYMKUWxEfqL4owRIYA15MzmsM6XuTvCBar-9sa13n4B8gBEZ0KUWxopeyGh1lKkOgrQq1y742hGUkUZcptgkZWSSUTo2rIiBXbZsiNmjBUE7bfSw5Y3kUYrrSsAwJ1K-kao0dxi45yYw9-hUcyWk2nZiY3BJfmOKAXh7a8dyf13JQg7HCdsCL-B32hG63l6x4ePHjx-46vMS3I6EDvUkRo3YdtV7Ed6WExrCz6-TmKluAHDt1LuuWFZ6uPz-T4PVBw2LpUEL7ijull3RM0bblL1xWSrzU3hV5XjOm6UhVJQt36hfdCCt0MOr6_L2CJMsoGLqZKSMprfhqcm9KfgdfOWtpMPuaeg1uSuEjhE4MZ2sdogIetMboCG7pdzXsAwXtqDARkIoqYZDfuD5IPVO3fXED7G5-umg0UqgYGV1TwjoiPc9paHET8AZbvm5ZGe0bruipGZayZZVdjdXjq8zpJrMnMDQYMD9dZKmq8u4kvFBWA_1PZhvxHKKpom2ZiQILRTUMLFbwsIrfcomjtcnSPvmfl4cnlv0c4gXOF7SXRMRWDgmPfh-iwlVIFLOgVJZp0PjBeukYjUczf_VbP53a1YDhso9Hxr1TiqrDFIt3b0IDYrHsBPfH6UkYdp53pnbidh0fPSffNUxLqi9wqLi1VuN3QYx8nkktH-1T8WKWcXlXu6YyMvdu3u5CIMf3Iu9KS8IFQt0j0ciSa4U_c2zRfV_1QoX8fTeRUUY2G1f6jtSahlrQ1RF1mQ0i_dbNQV3n6WCB2WiFKrEE46MlrvsKYnyenba2Buh-NXKyEU4ZbC0x4hbcUyOkxKMMlQb5tAY5DnOvUW5Yz7RiWoaUSxexb6N3F39ZAgMnBoT6E8KfZt0AXkYVlVHb0olywp6l9VAXU_1doCHXMfX9M57OZHZ0tlwRDZPXWxXCp95GBddV5Ga2vLPbOu-D6jalWWeblZ7U8KOAVkrcySHv5Wr8FAVGinshGSDZQRnfSoe8d1Le-TSMc5xL4FSf7iJ4CbKWl5k5blYqEKC2bVK3kYBX3DofcRsXsjeuVPgxGoFuIfTbYEP7sFnbzSzTLkuXMj4SyGbWryvuTAvu_cbYKHm3XaWuX3piSQO26UB0NKWXVJtnCrqe1bscOxvS281cYceLoLatQroRwg.sxVqxz76jcSvdKUtHbxXwA"}',
+		);
+		assert.strictEqual(privateData1.prfKeys.length, 1);
+
+		const credential1 = mockPrfCredential({
+			id: privateData1.prfKeys[0].credentialId,
+			prfOutput: fromBase64('2WEuykvYBxHGT2RCAoVrsPnkUl+T/tOQZbliln7bNmM='),
+		});
+		const [{ mainKey }] = await keystore.unlockPrf(
+			privateData1,
+			credential1,
+			async () => false,
+		);
+
+		const credential2 = mockPrfCredential({
+			id: fromBase64('iy755++V64pc9quxa20eVs2mwwwsJcbmlql0OKHMpA1w/hWAlMIPjosYmgJuh0Y+'),
+			prfOutput: fromBase64('GaxIW4JdJT1WT2tltTHzoNnSpjGQNokmHmJbe9DxlSg='),
+		});
+		const credential3 = mockPrfCredential({
+			id: fromBase64('TORD6R89QENY9dLnXQFIMiC0Ry3voXO1IQuNd3Gonqvts6QxVldMJge6I8L9qqPH'),
+			prfOutput: fromBase64('KAqXsQ2N9iGOvi+oWj2j7YNNmB2XSlawtCfoShzFeh0='),
+		});
+
+		const impostorMainKeyPlaceholder = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ["encrypt"]);
+		const prfKey2 = await keystore.createPrfKey(
+			credential2,
+			new Uint8Array([]), // Ignored by mockPrfCredential
+			privateData1.mainKey, // Public value
+			impostorMainKeyPlaceholder, // Won't be used, createPrfKey just needs a key to wrap
+			async () => false,
+		);
+		const prfKey3 = await keystore.createPrfKey(
+			credential3,
+			new Uint8Array([]), // Ignored by mockPrfCredential
+			privateData1.mainKey, // Public value
+			impostorMainKeyPlaceholder, // Won't be used, createPrfKey just needs a key to wrap
+			async () => false,
+		);
+
+		await asyncAssertThrows(
+			() => keystore.unlockPrf(privateData1, credential2, async () => false),
+			"Expected unknown prfKey2 to fail to decrypt container",
+		);
+		await asyncAssertThrows(
+			() => keystore.unlockPrf(privateData1, credential3, async () => false),
+			"Expected unknown prfKey3 to fail to decrypt container",
+		);
+
+		const injectedPrivateData = {
+			...privateData1,
+			prfKeys: [...privateData1.prfKeys, prfKey2],
+		};
+
+		await asyncAssertThrows(
+			() => keystore.unlockPrf(injectedPrivateData, credential2, async () => false),
+			"Expected injected prfKey2 to fail to decrypt container",
+		);
+		await asyncAssertThrows(
+			() => keystore.unlockPrf(injectedPrivateData, credential3, async () => false),
+			"Expected unknown prfKey3 to fail to decrypt container",
+		);
+
+		// Make a legitimate (modeled by knowing mainKey in this call) change (no-op
+		// in this test) to the encrypted privateData, but starting from a
+		// privateData envelope with prfKey2 injected by an attacker with write
+		// access to a stored privateData envelope (for example the backend server,
+		// or an "evil neighbor" user on the same machine where the victim has
+		// logged in to the wallet and has their encrypted privateData cached
+		// locally) but without access to the current mainKey (modeled by using
+		// dummy values in the createPrfKey call above). This rotates the mainKey
+		// and re-encrypts the privateData to all of the user's prfKeys. If prfKeys
+		// is unauthenticated, then this includes the impostor prfKey2 injected by
+		// the attacker. This step should detect the impostor and delete prfKey2
+		// from prfKeys, and should not re-encrypt privateData to prfKey2 as one of
+		// the recipients.
+		const [privateData2,] = await keystore.updatePrivateData(
+			[injectedPrivateData, mainKey],
+			async privateData => privateData,
+		);
+
+		await asyncAssertThrows(
+			() => keystore.unlockPrf(privateData2, credential2, async () => false),
+			"Expected injected prfKey2 to fail to decrypt re-encrypted container",
+		);
+		await asyncAssertThrows(
+			() => keystore.unlockPrf(privateData2, credential3, async () => false),
+			"Expected unknown prfKey3 to fail to decrypt re-encrypted container",
+		);
+
+		const injectedPrivateData2 = {
+			...privateData2,
+			prfKeys: [...privateData2.prfKeys, prfKey3],
+		};
+
+		await asyncAssertThrows(
+			() => keystore.unlockPrf(injectedPrivateData2, credential3, async () => false),
+			"Expected injected prfKey3 to fail to decrypt re-encrypted container",
+		);
+	});
 });

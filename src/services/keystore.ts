@@ -672,7 +672,7 @@ async function getPrfOutput(
 	}
 }
 
-async function createPrfKey(
+export async function createPrfKey(
 	credential: PublicKeyCredential,
 	prfSalt: Uint8Array<ArrayBuffer>,
 	mainKeyInfo: EphemeralEncapsulationInfo,
