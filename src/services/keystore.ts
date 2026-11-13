@@ -83,7 +83,7 @@ type SymmetricWrappedKeyInfo = {
 
 export type WrappedKeyInfo = SymmetricWrappedKeyInfo | StaticEncapsulationInfo;
 
-export function isAsymmetricWrappedKeyInfo(keyInfo: WrappedKeyInfo): keyInfo is StaticEncapsulationInfo {
+function isAsymmetricWrappedKeyInfo(keyInfo: WrappedKeyInfo): keyInfo is StaticEncapsulationInfo {
 	return 'keypair' in keyInfo && 'unwrapKey' in keyInfo;
 }
 
@@ -149,17 +149,17 @@ type PrfInputs = {
 	prfInput: PrfExtensionInput;
 };
 
-export type KeystoreV0PublicData = {
+type KeystoreV0PublicData = {
 	publicKey: JWK;
 	did: string;
 	alg: string;
 	verificationMethod: string;
 };
-export type KeystoreV0PrivateData = KeystoreV0PublicData & {
+type KeystoreV0PrivateData = KeystoreV0PublicData & {
 	wrappedPrivateKey: WrappedPrivateKey;
 };
 
-export function isKeystoreV0PrivateData(
+function isKeystoreV0PrivateData(
 	privateData: KeystoreV0PrivateData | PrivateDataV1,
 ): privateData is KeystoreV0PrivateData {
 	return (
@@ -171,13 +171,13 @@ export function isKeystoreV0PrivateData(
 	);
 }
 
-export function isKeystoreV1PrivateData(
+function isKeystoreV1PrivateData(
 	privateData: KeystoreV0PrivateData | PrivateDataV1 | PrivateDataV2 | CurrentSchema.WalletStateContainer,
 ): privateData is PrivateDataV1 {
 	return 'keypairs' in privateData;
 }
 
-export function migrateV0PrivateData(privateData: KeystoreV0PrivateData | PrivateDataV1): PrivateDataV1 {
+function migrateV0PrivateData(privateData: KeystoreV0PrivateData | PrivateDataV1): PrivateDataV1 {
 	if (isKeystoreV0PrivateData(privateData)) {
 		return {
 			keypairs: {
@@ -195,7 +195,7 @@ export function migrateV0PrivateData(privateData: KeystoreV0PrivateData | Privat
 	}
 }
 
-export function migrateV1PrivateData(privateData: PrivateDataV1 | PrivateDataV2): PrivateDataV2 {
+function migrateV1PrivateData(privateData: PrivateDataV1 | PrivateDataV2): PrivateDataV2 {
 	if (isKeystoreV1PrivateData(privateData)) {
 		const initialWalletContainer = SchemaV1.WalletStateOperations.initialWalletStateContainer();
 		initialWalletContainer.S.keypairs = Object.values(privateData.keypairs).map((keypair) => {
@@ -207,7 +207,7 @@ export function migrateV1PrivateData(privateData: PrivateDataV1 | PrivateDataV2)
 	}
 }
 
-export async function migrateV3PrivateData(
+async function migrateV3PrivateData(
 	privateData: PrivateDataV2 | PrivateData,
 	encryptionKey: CryptoKey,
 ): Promise<PrivateData> {
