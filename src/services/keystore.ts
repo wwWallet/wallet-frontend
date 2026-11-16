@@ -282,7 +282,7 @@ export async function updatePrivateData(
 		privateKey: newMainPrivateKey,
 	} = await createAsymmetricMainKey();
 
-	const privateDataContent = await update(await decryptPrivateData(privateData.jwe, currentMainKey));
+	const privateDataContent = await update(await decryptPrivateData(privateData, currentMainKey));
 
 	return [
 		{
@@ -313,7 +313,7 @@ export async function openPrivateData(
 	mainKey: CryptoKey,
 	privateData: EncryptedContainer,
 ): Promise<[PrivateData, CryptoKey, WalletState]> {
-	const openedPrivateData = await decryptPrivateData(privateData.jwe, mainKey);
+	const openedPrivateData = await decryptPrivateData(privateData, mainKey);
 	const calculatedState = foldState(openedPrivateData);
 	return [openedPrivateData, mainKey, calculatedState];
 }
@@ -486,12 +486,16 @@ async function encryptPrivateData(privateData: PrivateData, encryptionKey: Crypt
 		.encrypt(encryptionKey);
 }
 
-async function decryptPrivateData(privateDataJwe: string, encryptionKey: CryptoKey): Promise<PrivateData> {
+async function decryptContainer(container: EncryptedContainer, encryptionKey: CryptoKey): Promise<Uint8Array> {
+	return (await jose.compactDecrypt(container.jwe, encryptionKey)).plaintext;
+}
+
+async function decryptPrivateData(container: EncryptedContainer, encryptionKey: CryptoKey): Promise<PrivateData> {
 	return migrateV3PrivateData(
 		migrateV1PrivateData(
 			migrateV0PrivateData(
 				jsonParseTaggedBinary(
-					new TextDecoder().decode((await jose.compactDecrypt(privateDataJwe, encryptionKey)).plaintext),
+					new TextDecoder().decode(await decryptContainer(container, encryptionKey)),
 				),
 			),
 		),
@@ -697,7 +701,7 @@ export type UnlockSuccess = {
 	privateData: EncryptedContainer;
 };
 export async function unlock(mainKey: CryptoKey, privateData: EncryptedContainer): Promise<UnlockSuccess> {
-	await decryptPrivateData(privateData.jwe, mainKey); // Throw error if decryption fails
+	await decryptPrivateData(privateData, mainKey); // Throw error if decryption fails
 	return {
 		mainKey,
 		privateData,
