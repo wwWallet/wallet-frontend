@@ -315,9 +315,6 @@
 			"name": "Name",
 			"nameInput": "New name",
 			"nameInputAriaLabel": "Enter new name for passkey {{passkeyLabel}}",
-			"needsPrfUpgrade": "Needs upgrade",
-			"prfUpgrade": "Upgrade",
-			"prfUpgradeAriaLabel": "Upgrade passkey {{passkeyLabel}}",
 			"rename": "Rename",
 			"renameAriaLabel": "Rename passkey {{passkeyLabel}}",
 			"saveChangesAriaLabel": "Save changes to passkey {{passkeyLabel}}",
@@ -348,11 +345,6 @@
 			"manageOtherPasskeys": "Manage Passkeys",
 			"privacy": "Privacy",
 			"rememberIssuer": "Remember Issuer"
-		},
-		"upgradePrfKey": {
-			"description": "Please authenticate with the passkey \"{{passkeyLabel}}\"...",
-			"error": "<p>Something went wrong, please try again.</p><p>Please note that you need to authenticate with the passkey \"{{passkeyLabel}}\".</p>",
-			"title": "Upgrading passkey encryption key"
 		}
 	},
 	"parsing": {

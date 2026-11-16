@@ -1,16 +1,14 @@
-import React, { FormEvent, KeyboardEvent, useCallback, useContext, useState } from 'react';
+import { FormEvent, KeyboardEvent, useCallback, useContext, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import StatusContext from '@/context/StatusContext';
 
 import { WebauthnCredential } from '../../../api/types';
 import { formatDate } from 'wallet-common';
-import type { WebauthnPrfEncryptionKeyInfo } from '../../../services/keystore';
-import { isPrfKeyV2 } from '../../../services/keystore';
 
 import DeletePopup from '../../../components/Popups/DeletePopup';
 import Button from '../../../components/Buttons/Button';
-import { Edit, RefreshCcw, Trash2 } from 'lucide-react';
+import { Edit, Trash2 } from 'lucide-react';
 
 export function useWebauthnCredentialName(credential?: WebauthnCredential): string {
 	const { t } = useTranslation();
@@ -23,18 +21,14 @@ export function useWebauthnCredentialName(credential?: WebauthnCredential): stri
 
 const WebauthnCredentialItem = ({
 	credential,
-	prfKeyInfo,
 	isCurrent,
 	onDelete,
 	onRename,
-	onUpgradePrfKey,
 }: {
 	credential: WebauthnCredential;
-	prfKeyInfo?: WebauthnPrfEncryptionKeyInfo;
 	isCurrent?: boolean;
 	onDelete?: false | (() => Promise<void>);
 	onRename: (credential: WebauthnCredential, name: string) => Promise<boolean>;
-	onUpgradePrfKey: (prfKeyInfo: WebauthnPrfEncryptionKeyInfo) => void;
 }) => {
 	const { isOnline } = useContext(StatusContext);
 	const [name, setName] = useState(credential.name || '');
@@ -83,8 +77,6 @@ const WebauthnCredentialItem = ({
 			setSubmitting(false);
 		}
 	};
-
-	const needsPrfUpgrade = prfKeyInfo && !isPrfKeyV2(prfKeyInfo);
 
 	return (
 		<div className="p-4 border border-lm-gray-300 dark:border-dm-gray-700 rounded-xl">
@@ -199,24 +191,6 @@ const WebauthnCredentialItem = ({
 						</p>
 					</div>
 				</div>
-
-				{needsPrfUpgrade && (
-					<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-lm-orange/10 dark:bg-dm-orange/10 border border-lm-orange/30 dark:border-dm-orange/30 px-3 py-2">
-						<span className="text-sm text-lm-gray-900 dark:text-white">
-							{t('pageSettings.passkeyItem.needsPrfUpgrade')}
-						</span>
-						<Button
-							id="upgrade-prf-settings"
-							size="sm"
-							variant="outline"
-							type="button"
-							onClick={() => onUpgradePrfKey(prfKeyInfo)}
-							aria-label={t('pageSettings.passkeyItem.prfUpgradeAriaLabel', { passkeyLabel: currentLabel })}
-						>
-							<RefreshCcw size={14} /> {t('pageSettings.passkeyItem.prfUpgrade')}
-						</Button>
-					</div>
-				)}
 			</form>
 
 			<DeletePopup

@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => {
 			content: {
 				prfKeys: [{ credentialId: new Uint8Array([0xaa]) }] as keystoreApi.WebauthnPrfEncryptionKeyInfo[],
 				jwe: 'user-a',
-			},
+			} as any,
 		}),
 	);
 	const write = vi.fn(
@@ -185,8 +185,8 @@ describe('useLocalStorageKeystore', () => {
 // Exercise the private merge helper through the public hook. Crypto and storage
 // are controlled boundaries; tagged-binary serialization and React effects run normally.
 describe('unlocking with locally cached encrypted private data', () => {
-	const remote: keystoreApi.EncryptedContainer = { jwe: 'remote', prfKeys: [] };
-	const merged = keystoreApi.assertAsymmetricEncryptedContainer({ ...remote, jwe: 'merged' });
+	const remote: keystoreApi.EncryptedContainer = { jwe: 'remote', prfKeys: [] } as any;
+	const merged = { ...remote, jwe: 'merged' };
 	const credential = { id: toBase64Url(new Uint8Array([0xaa])) } as PublicKeyCredential;
 	const userHandle = new TextEncoder().encode('merge-user');
 	const user = { displayName: 'Merge User', userHandle };
@@ -214,12 +214,12 @@ describe('unlocking with locally cached encrypted private data', () => {
 		[remoteKey, oldKey, mergedKey] = await Promise.all(
 			[0, 1, 2].map(() => crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])),
 		);
-		local = { jwe: 'local', prfKeys: [] };
+		local = { jwe: 'local', prfKeys: [] } as any;
 		vi.mocked(getItem).mockResolvedValue(null);
 		vi.mocked(keystoreApi.parsePrivateData).mockClear();
 		vi.mocked(keystoreApi.unlockPrf)
 			.mockReset()
-			.mockResolvedValue([{ privateData: remote, mainKey: remoteKey }, null]);
+			.mockResolvedValue({ privateData: remote, mainKey: remoteKey });
 		vi.mocked(keystoreApi.openPrivateData)
 			.mockReset()
 			.mockImplementation(async (key, data) => {
@@ -275,24 +275,12 @@ describe('unlocking with locally cached encrypted private data', () => {
 		expectRemoteFallback(result, encrypted);
 	});
 
-	it('requests an upload when unlocking upgrades legacy PRF metadata', async () => {
-		const upgraded = {
-			...remote,
-			prfKeys: [{ credentialId: new Uint8Array([0xaa]) }],
-		} as keystoreApi.EncryptedContainer;
-		vi.mocked(keystoreApi.unlockPrf).mockResolvedValueOnce([{ privateData: remote, mainKey: remoteKey }, upgraded]);
-		const { encrypted, needsUpload } = await unlock();
-		expect(encrypted).toBe(upgraded);
-		expect(needsUpload).toBe(true);
-		expect(put).toHaveBeenCalledWith({ userHandle: toBase64Url(userHandle), content: upgraded });
-	});
-
 	it.each([false, true])(
 		"does not merge user A's open wallet when logging in as user B (cached user: %s)",
 		async (cachedUser) => {
 			const userA = { displayName: 'User A', userHandle: new TextEncoder().encode('user-a') };
 			const credentialA = { id: toBase64Url(new Uint8Array([0xbb])) } as PublicKeyCredential;
-			vi.mocked(keystoreApi.unlockPrf).mockResolvedValueOnce([{ privateData: local, mainKey: oldKey }, null]);
+			vi.mocked(keystoreApi.unlockPrf).mockResolvedValueOnce({ privateData: local, mainKey: oldKey });
 			vi.mocked(foldState).mockReturnValueOnce(localState.S);
 			const { result } = renderHook(() => useLocalStorageKeystore(eventTarget));
 
@@ -416,8 +404,8 @@ describe('unlocking with locally cached encrypted private data', () => {
 	it('recovers an older local main key using the matching credential and merges under the remote key', async () => {
 		matchingLocalPrf();
 		vi.mocked(keystoreApi.unlockPrf)
-			.mockResolvedValueOnce([{ privateData: remote, mainKey: remoteKey }, null])
-			.mockResolvedValueOnce([{ privateData: local, mainKey: oldKey }, null]);
+			.mockResolvedValueOnce({ privateData: remote, mainKey: remoteKey })
+			.mockResolvedValueOnce({ privateData: local, mainKey: oldKey });
 		const { result, encrypted } = await unlock();
 		expect(keystoreApi.unlockPrf).toHaveBeenNthCalledWith(2, local, credential, promptForPrfRetry);
 		expect(keystoreApi.openPrivateData).toHaveBeenNthCalledWith(3, oldKey, local);
@@ -472,11 +460,11 @@ describe('unlocking with locally cached encrypted private data', () => {
 
 	it.each(['PRF unlock', 'local decryption'])('keeps remote data if recovery fails during %s', async (failure) => {
 		matchingLocalPrf();
-		vi.mocked(keystoreApi.unlockPrf).mockResolvedValueOnce([{ privateData: remote, mainKey: remoteKey }, null]);
+		vi.mocked(keystoreApi.unlockPrf).mockResolvedValueOnce({ privateData: remote, mainKey: remoteKey });
 		if (failure === 'PRF unlock') {
 			vi.mocked(keystoreApi.unlockPrf).mockRejectedValueOnce(new Error('PRF unavailable'));
 		} else {
-			vi.mocked(keystoreApi.unlockPrf).mockResolvedValueOnce([{ privateData: local, mainKey: oldKey }, null]);
+			vi.mocked(keystoreApi.unlockPrf).mockResolvedValueOnce({ privateData: local, mainKey: oldKey });
 			vi.mocked(keystoreApi.openPrivateData)
 				.mockResolvedValueOnce([remoteState, remoteKey, remoteState.S])
 				.mockRejectedValueOnce(new Error('Main key mismatch'))
