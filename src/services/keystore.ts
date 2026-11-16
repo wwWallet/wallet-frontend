@@ -12,19 +12,15 @@ import { buildOpenId4VpSessionTranscriptBytes } from 'wallet-common';
 import { SDJwt } from '@sd-jwt/core';
 import { withHintsFromAllowCredentials } from '@/util-webauthn';
 import {
-	addDeleteKeypairEvent,
 	addNewKeypairEvent,
 	CurrentSchema,
 	foldState,
-	SchemaV1,
-	SchemaV2,
 	SchemaV3,
 } from './WalletStateSchema';
 import { createDeviceResponseForDcql, extractDevicePublicKeyJwkFromMdoc, type MDoc } from '../utils/mdocHolderContext';
 import { AppError } from '../errors';
 
 type WalletState = CurrentSchema.WalletState;
-type WalletStateContainerV2 = SchemaV2.WalletStateContainer;
 type WalletStateContainer = CurrentSchema.WalletStateContainer;
 
 const keyDidResolver = KeyDidResolver.getResolver();
@@ -113,97 +109,6 @@ type PrfInputs = {
 	prfInput: PrfExtensionInput;
 };
 
-type KeystoreV0PublicData = {
-	publicKey: JWK;
-	did: string;
-	alg: string;
-	verificationMethod: string;
-};
-type KeystoreV0PrivateData = KeystoreV0PublicData & {
-	wrappedPrivateKey: WrappedPrivateKey;
-};
-
-function isKeystoreV0PrivateData(
-	privateData: KeystoreV0PrivateData | PrivateDataV1,
-): privateData is KeystoreV0PrivateData {
-	return (
-		'publicKey' in privateData &&
-		'did' in privateData &&
-		'alg' in privateData &&
-		'verificationMethod' in privateData &&
-		'wrappedPrivateKey' in privateData
-	);
-}
-
-function isKeystoreV1PrivateData(
-	privateData: KeystoreV0PrivateData | PrivateDataV1 | PrivateDataV2 | CurrentSchema.WalletStateContainer,
-): privateData is PrivateDataV1 {
-	return 'keypairs' in privateData;
-}
-
-function migrateV0PrivateData(privateData: KeystoreV0PrivateData | PrivateDataV1): PrivateDataV1 {
-	if (isKeystoreV0PrivateData(privateData)) {
-		return {
-			keypairs: {
-				[privateData.did]: {
-					kid: privateData.did,
-					did: privateData.did,
-					alg: privateData.alg,
-					publicKey: privateData.publicKey,
-					wrappedPrivateKey: privateData.wrappedPrivateKey,
-				},
-			},
-		};
-	} else {
-		return privateData;
-	}
-}
-
-function migrateV1PrivateData(privateData: PrivateDataV1 | PrivateDataV2): PrivateDataV2 {
-	if (isKeystoreV1PrivateData(privateData)) {
-		const initialWalletContainer = SchemaV1.WalletStateOperations.initialWalletStateContainer();
-		initialWalletContainer.S.keypairs = Object.values(privateData.keypairs).map((keypair) => {
-			return { kid: keypair.kid, keypair: { ...keypair } };
-		});
-		return initialWalletContainer;
-	} else {
-		return privateData;
-	}
-}
-
-async function migrateV3PrivateData(
-	privateData: PrivateDataV2 | PrivateData,
-	encryptionKey: CryptoKey,
-): Promise<PrivateData> {
-	const state = foldState(privateData);
-	const wrappedKeypairs = state.keypairs.filter(
-		(k) => 'wrappedPrivateKey' in k.keypair,
-	) as unknown as SchemaV2.WalletState['keypairs'];
-	const unwrappedKeypairs = await Promise.all(
-		wrappedKeypairs.map(async (k) => {
-			const unwrapped = await unwrapPrivateKey(k.keypair.wrappedPrivateKey, encryptionKey, true);
-			const jwk = (await crypto.subtle.exportKey('jwk', unwrapped)) as JWK;
-			const keypair: CredentialKeyPair = {
-				kid: k.kid,
-				did: k.keypair.did,
-				alg: k.keypair.alg,
-				publicKey: k.keypair.publicKey,
-				privateKey: jwk,
-			};
-			return {
-				kid: k.kid,
-				keypair: keypair,
-			};
-		}),
-	);
-
-	for (const { kid, keypair } of unwrappedKeypairs) {
-		privateData = await addDeleteKeypairEvent(privateData as CurrentSchema.WalletStateContainer, kid);
-		privateData = await addNewKeypairEvent(privateData, kid, keypair);
-	}
-	return privateData;
-}
-
 export type CredentialKeyPair = {
 	kid: string;
 	did?: string;
@@ -212,28 +117,7 @@ export type CredentialKeyPair = {
 	privateKey: JWK;
 };
 
-export type CredentialKeyPairV1 = {
-	kid: string;
-	did: string;
-	alg: string;
-	publicKey: JWK;
-	wrappedPrivateKey: WrappedPrivateKey;
-};
-
-export type WrappedPrivateKey = {
-	privateKey: BufferSource;
-	aesGcmParams: AesGcmParams;
-	unwrappedKeyAlgo: EcKeyImportParams;
-};
-
-export type PrivateDataV1 = {
-	keypairs: {
-		[kid: string]: CredentialKeyPairV1;
-	};
-};
-
 export type PrivateData = WalletStateContainer;
-export type PrivateDataV2 = WalletStateContainerV2;
 
 export async function parsePrivateData(privateData: ArrayBuffer | ArrayBufferView): Promise<EncryptedContainer> {
 	return jsonParseTaggedBinary(new TextDecoder().decode(privateData));
@@ -463,22 +347,6 @@ export async function unwrapKey(
 	return await decapsulateKey(wrappingKey, ephemeralInfo, keyInfo, extractable, ['decrypt', 'wrapKey', 'unwrapKey']);
 }
 
-async function unwrapPrivateKey(
-	wrappedPrivateKey: WrappedPrivateKey,
-	wrappingKey: CryptoKey,
-	extractable: boolean = false,
-): Promise<CryptoKey> {
-	return await crypto.subtle.unwrapKey(
-		'jwk',
-		wrappedPrivateKey.privateKey,
-		wrappingKey,
-		wrappedPrivateKey.aesGcmParams,
-		wrappedPrivateKey.unwrappedKeyAlgo,
-		extractable,
-		['sign'],
-	);
-}
-
 async function encryptPrivateData(privateData: PrivateData, encryptionKey: CryptoKey): Promise<string> {
 	const cleartext = new TextEncoder().encode(jsonStringifyTaggedBinary(privateData));
 	return await new jose.CompactEncrypt(cleartext)
@@ -491,15 +359,8 @@ async function decryptContainer(container: EncryptedContainer, encryptionKey: Cr
 }
 
 async function decryptPrivateData(container: EncryptedContainer, encryptionKey: CryptoKey): Promise<PrivateData> {
-	return migrateV3PrivateData(
-		migrateV1PrivateData(
-			migrateV0PrivateData(
-				jsonParseTaggedBinary(
-					new TextDecoder().decode(await decryptContainer(container, encryptionKey)),
-				),
-			),
-		),
-		encryptionKey,
+	return jsonParseTaggedBinary(
+		new TextDecoder().decode(await decryptContainer(container, encryptionKey)),
 	);
 }
 
