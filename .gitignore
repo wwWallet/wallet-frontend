@@ -24,6 +24,7 @@ lerna-debug.log*
 # Tests
 /coverage
 /.nyc_output
+/.test-localstorage
 
 # IDEs and editors
 .idea/
