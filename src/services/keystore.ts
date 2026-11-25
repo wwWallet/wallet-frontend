@@ -347,11 +347,14 @@ export async function unwrapKey(
 	return await decapsulateKey(wrappingKey, ephemeralInfo, keyInfo, extractable, ['decrypt', 'wrapKey', 'unwrapKey']);
 }
 
-async function encryptPrivateData(privateData: PrivateData, encryptionKey: CryptoKey): Promise<string> {
-	const cleartext = new TextEncoder().encode(jsonStringifyTaggedBinary(privateData));
-	return await new jose.CompactEncrypt(cleartext)
+async function encryptContainer(content: Uint8Array, encryptionKey: CryptoKey): Promise<string> {
+	return await new jose.CompactEncrypt(content)
 		.setProtectedHeader({ alg: 'A256GCMKW', enc: 'A256GCM' })
 		.encrypt(encryptionKey);
+}
+
+async function encryptPrivateData(privateData: PrivateData, encryptionKey: CryptoKey): Promise<string> {
+	return encryptContainer(new TextEncoder().encode(jsonStringifyTaggedBinary(privateData)), encryptionKey);
 }
 
 async function decryptContainer(container: EncryptedContainer, encryptionKey: CryptoKey): Promise<Uint8Array> {
