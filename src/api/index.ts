@@ -6,6 +6,7 @@ import { fromBase64Url, jsonParseTaggedBinary, jsonStringifyTaggedBinary } from 
 import { AppError } from '../errors';
 import {
 	EncryptedContainer,
+	EncryptedContainerV1OrV0,
 	makeAssertionPrfExtensionInputs,
 	parsePrivateData,
 	serializePrivateData,
@@ -463,7 +464,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 	);
 
 	const updatePrivateData = useCallback(
-		async (newPrivateData: EncryptedContainer, options?: { appToken?: string }): Promise<void> => {
+		async (newPrivateData: EncryptedContainerV1OrV0, options?: { appToken?: string }): Promise<void> => {
 			try {
 				async function writeOnIndexedDB() {
 					if (!userHandle) {

@@ -76,6 +76,17 @@ export function jsonParseTaggedBinary(json: string): any {
 	return JSON.parse(json, reviverTaggedBinaryToUint8Array);
 }
 
+/** Convert all binary values in a data structure to tagged strings,
+	but without JSON-stringifying the data structure as a whole. */
+export function stringifyTaggedBinary(value: any): any {
+	return JSON.parse(jsonStringifyTaggedBinary(value));
+}
+
+/** Convert all binary-tagged strings in a data structure to binary. */
+export function parseTaggedBinary(value: any): any {
+	return jsonParseTaggedBinary(JSON.stringify(value));
+}
+
 /** Get the last element of `arr`, or `undefined` if `arr` is empty or nullish. */
 export function last<T>(arr: T[]): T | undefined {
 	return arr ? arr[arr.length - 1] : undefined;

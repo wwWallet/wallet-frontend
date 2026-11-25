@@ -243,7 +243,7 @@ const Settings = () => {
 	}, [refreshData]);
 
 	const deleteWebauthnCredential = async (credential: WebauthnCredential) => {
-		const [newPrivateData, keystoreCommit] = keystore.deletePrf(credential.credentialId);
+		const [newPrivateData, keystoreCommit] = await keystore.deletePrf(credential.credentialId);
 		try {
 			const deleteResp = api.updatePrivateDataEtag(
 				await api.post(`/user/session/webauthn/credential/${credential.id}/delete`, {
