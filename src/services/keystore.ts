@@ -658,6 +658,27 @@ export async function deletePrf(
 	return encryptContainer(privateData, mainKey, newKeysHeader);
 }
 
+export async function prunePrf(
+	container: EncryptedContainerV1OrV0,
+	keepCredentialIds: Uint8Array[],
+	mainKey: CryptoKey,
+): Promise<EncryptedContainer | null> {
+	const keepIds = new Set(keepCredentialIds.map(id => toBase64Url(id)));
+	const keysHeader = getKeysHeader(container);
+	const newKeysHeader = {
+		...keysHeader,
+		prfKeys: keysHeader.prfKeys.filter((keyInfo) => keepIds.has(toBase64Url(keyInfo.credentialId))),
+	};
+	if (newKeysHeader.prfKeys.length === 0) {
+		throw new Error("Cannot remove all PRF keys from keystore");
+	} else if (newKeysHeader.prfKeys.length === keysHeader.prfKeys.length) {
+		return null;
+	} else {
+		const [privateData,] = await decryptContainer(container, mainKey)
+		return encryptContainer(privateData, mainKey, newKeysHeader);
+	}
+}
+
 export type UnlockSuccess<T> = {
 	mainKey: CryptoKey;
 	privateData: T;

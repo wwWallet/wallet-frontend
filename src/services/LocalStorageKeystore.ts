@@ -141,6 +141,7 @@ export interface LocalStorageKeystore {
 		credential: PublicKeyCredential,
 		promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 		user: CachedUser | UserData,
+		keepCredentialIds: Uint8Array[],
 	): Promise<[EncryptedContainerV1OrV0, CommitCallback] | null>;
 	getPrfKeyInfo(id: ArrayBuffer | ArrayBufferView): WebauthnPrfEncryptionKeyInfo | undefined;
 	getPasswordOrPrfKeyFromSession(
@@ -695,22 +696,23 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 			credential: PublicKeyCredential,
 			promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 			user: CachedUser | UserData | null,
+			keepCredentialIds: Uint8Array[],
 		): Promise<[EncryptedContainerV1OrV0, CommitCallback] | null> => {
-			const unlockPrfResult = await keystore.unlockPrf(
+			const { mainKey, privateData } = await keystore.unlockPrf(
 				encryptedPrivateData,
 				credential,
 				promptForPrfRetry,
 			);
+			const prunedContainer = (
+				(await keystore.prunePrf(privateData, keepCredentialIds, mainKey))
+				?? privateData);
 			const updatedPrivateData = await finishUnlock(
-				{
-					...unlockPrfResult,
-					privateData: unlockPrfResult.privateData,
-				},
+				{ mainKey, privateData: prunedContainer },
 				user,
 				credential,
 				promptForPrfRetry,
 			);
-			return updatedPrivateData === unlockPrfResult.privateData ? null : [updatedPrivateData, async () => {}];
+			return updatedPrivateData === privateData ? null : [updatedPrivateData, async () => {}];
 		},
 		[finishUnlock],
 	);
