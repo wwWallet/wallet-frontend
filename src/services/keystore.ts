@@ -637,7 +637,10 @@ export async function addPrf(
 	const keyInfo = await createPrfKey(credential, prfSalt, mainKeyInfo, mainKey, promptForPrfRetry);
 	const newKeysHeader = {
 		...keysHeader,
-		prfKeys: [...keysHeader.prfKeys, keyInfo],
+		prfKeys: [
+			...keysHeader.prfKeys.filter((ki) => toBase64Url(ki.credentialId) !== toBase64Url(keyInfo.credentialId)),
+			keyInfo,
+		],
 	};
 
 	return encryptContainer(privateData, mainKey, newKeysHeader);
