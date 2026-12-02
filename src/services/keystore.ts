@@ -633,8 +633,7 @@ export async function addPrf(
 	const [privateData, keysHeader] = await decryptContainer(container, mainKey)
 
 	const prfSalt = crypto.getRandomValues(new Uint8Array(32));
-	const mainKeyInfo = keysHeader.mainKey || (await createAsymmetricMainKey(mainKey)).keyInfo;
-	const keyInfo = await createPrfKey(credential, prfSalt, mainKeyInfo, mainKey, promptForPrfRetry);
+	const keyInfo = await createPrfKey(credential, prfSalt, keysHeader.mainKey, mainKey, promptForPrfRetry);
 	const newKeysHeader = {
 		...keysHeader,
 		prfKeys: [
