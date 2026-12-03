@@ -655,8 +655,8 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 						})()) as any;
 
 						try {
-							const userData = finishResp.data as UserData;
-							const privateData = await parsePrivateData(userData.privateData);
+							const userData = await fetchAccountInfo(finishResp.data.appToken, finishResp.data.uuid);
+							const privateData = await parsePrivateData(finishResp.data.privateData);
 							const privateDataUpdate = await keystore.unlockPrf(
 								privateData,
 								credential,
@@ -681,7 +681,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 									return Err('loginKeystoreFailed');
 								}
 							}
-							await setSession(finishResp, null, credential, 'login');
+							await setSession(finishResp, userData, credential, 'login');
 							return Ok.EMPTY;
 						} catch (e) {
 							console.error('Failed to open keystore', e);
@@ -709,7 +709,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 				return Err('passkeyLoginFailedServerError');
 			}
 		},
-		[post, updatePrivateDataEtag, updatePrivateData, setSession, isOnline],
+		[fetchAccountInfo, post, updatePrivateDataEtag, updatePrivateData, setSession, isOnline],
 	);
 
 	const signupWebauthn = useCallback(
