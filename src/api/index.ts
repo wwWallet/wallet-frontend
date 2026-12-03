@@ -279,12 +279,19 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 		[getWithLocalDbKey],
 	);
 
+	const fetchAccountInfo = useCallback(
+		async (appToken: string, userUuid: string): Promise<UserData> => {
+			return (await get('/user/session/account-info', { appToken, userUuid })).data;
+		},
+		[get],
+	);
+
 	const fetchInitialData = useCallback(
 		async (appToken: string, userUuid: string): Promise<void> => {
 			try {
 				// get('/storage/vc') on home page ('/')
 				// get('/storage/vp') on home page ('/')
-				await get('/user/session/account-info', { appToken, userUuid });
+				await fetchAccountInfo(appToken, userUuid);
 				await getExternalEntity('/verifier/all', { appToken }, false);
 				// getExternalEntity('/issuer/all') on credentialContext
 				// getCredentialIssuerMetadata() on credentialContext
@@ -292,7 +299,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 				console.error('Failed to perform get requests', error);
 			}
 		},
-		[get, getExternalEntity],
+		[getExternalEntity, fetchAccountInfo],
 	);
 
 	const post = useCallback(
