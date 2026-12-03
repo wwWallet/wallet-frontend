@@ -287,11 +287,13 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 	);
 
 	const fetchInitialData = useCallback(
-		async (appToken: string, userUuid: string): Promise<void> => {
+		async (appToken: string, userUuid: string, prefetchedAccountInfo: UserData | null): Promise<void> => {
 			try {
 				// get('/storage/vc') on home page ('/')
 				// get('/storage/vp') on home page ('/')
-				await fetchAccountInfo(appToken, userUuid);
+				if (!prefetchedAccountInfo) {
+					await fetchAccountInfo(appToken, userUuid);
+				}
 				await getExternalEntity('/verifier/all', { appToken }, false);
 				// getExternalEntity('/issuer/all') on credentialContext
 				// getCredentialIssuerMetadata() on credentialContext
@@ -447,6 +449,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 	const setSession = useCallback(
 		async (
 			response: AxiosResponse,
+			accountInfo: UserData | null,
 			credential: PublicKeyCredential | null,
 			authenticationType: 'signup' | 'login',
 		): Promise<void> => {
@@ -462,7 +465,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 
 			await addItem('users', response.data.uuid, response.data);
 			if (isOnline) {
-				await fetchInitialData(response.data.appToken, response.data.uuid).catch((error) =>
+				await fetchInitialData(response.data.appToken, response.data.uuid, accountInfo).catch((error) =>
 					console.error('Error in performGetRequests', error),
 				);
 			}
@@ -678,7 +681,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 									return Err('loginKeystoreFailed');
 								}
 							}
-							await setSession(finishResp, credential, 'login');
+							await setSession(finishResp, null, credential, 'login');
 							return Ok.EMPTY;
 						} catch (e) {
 							console.error('Failed to open keystore', e);
@@ -778,7 +781,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 									},
 								}),
 							);
-							await setSession(finishResp, credential, 'signup');
+							await setSession(finishResp, null, credential, 'signup');
 							return Ok.EMPTY;
 						} catch (e) {
 							return Err('passkeySignupFailedServerError');
