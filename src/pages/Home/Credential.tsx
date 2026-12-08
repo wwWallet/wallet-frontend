@@ -11,6 +11,7 @@ import i18n from '@/i18n';
 // Contexts
 import CredentialsContext from '@/context/CredentialsContext';
 import type { ExtendedVcEntity } from '@/context/CredentialsContext';
+import NotificationContext from '@/context/NotificationContext';
 import { useSessionContext } from '@/context/SessionContext';
 import StatusContext from '@/context/StatusContext';
 
@@ -46,6 +47,7 @@ const Credential = () => {
 	const { batchId } = useParams();
 	const { api, keystore } = useSessionContext();
 	const { isOnline } = useContext(StatusContext);
+	const notifications = useContext(NotificationContext);
 	const history = useFetchPresentations(keystore, batchId, null);
 	const [showDeletePopup, setShowDeletePopup] = useState(false);
 	const [loading, setLoading] = useState(false);
@@ -113,21 +115,35 @@ const Credential = () => {
 	}, [keystore, setCachedUser]);
 
 	const handleSureDelete = async () => {
-		setLoading(true);
-		if (!cachedUser) {
-			return;
-		}
-		const result = await api.syncPrivateData(cachedUser);
-		if (!result.ok) {
-			setLoading(false);
-			return;
-		}
-		const [, newPrivateData, keystoreCommit] = await keystore.deleteCredentialsByBatchId(parseInt(batchId!));
-		await api.updatePrivateData(newPrivateData);
-		await keystoreCommit();
+		const handleDeleteFailure = () => {
+			notifications?.notify('error', {
+				title: t('pageCredentials.delete'),
+				message: t('pageCredentials.deleteError'),
+			});
+			setShowDeletePopup(false);
+		};
 
-		setLoading(false);
-		setShowDeletePopup(false);
+		if (!cachedUser) {
+			handleDeleteFailure();
+			return;
+		}
+		setLoading(true);
+		try {
+			const result = await api.syncPrivateData(cachedUser);
+			if (!result.ok) {
+				handleDeleteFailure();
+				return;
+			}
+			const [, newPrivateData, keystoreCommit] = await keystore.deleteCredentialsByBatchId(parseInt(batchId!));
+			await api.updatePrivateData(newPrivateData);
+			await keystoreCommit();
+			setShowDeletePopup(false);
+		} catch (err) {
+			console.error('Failed to delete credential', err);
+			handleDeleteFailure();
+		} finally {
+			setLoading(false);
+		}
 	};
 
 	const redirectToVerifier = (verifier: Verifier) => {
