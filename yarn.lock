@@ -5920,9 +5920,9 @@ w3c-xmlserializer@^5.0.0:
   dependencies:
     xml-name-validator "^5.0.0"
 
-"wallet-common@git+https://github.com/wwWallet/wallet-common.git#2.1.0":
-  version "2.1.0"
-  resolved "git+https://github.com/wwWallet/wallet-common.git#8513113629e91052f723cd6b842fe6180813db7b"
+"wallet-common@git+https://github.com/wwWallet/wallet-common.git#v2.1.1":
+  version "2.1.1"
+  resolved "git+https://github.com/wwWallet/wallet-common.git#59af6b23601674cd5593cb464833b861acd8423a"
   dependencies:
     "@noble/curves" "^2.2.0"
     "@owf/mdoc" "^0.6.0"
