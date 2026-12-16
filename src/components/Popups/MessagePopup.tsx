@@ -53,7 +53,7 @@ const MessagePopup = ({ type, message, onClose }: MessagePopupProps) => {
 			<p className="mb-2 mt-4 dark:text-white">{description}</p>
 			<div className="flex justify-end space-x-2 pt-4">
 				<Button id="close-message-popup" variant="primary" onClick={onClose}>
-					{t('messagePopup.close')}
+					{t('common.close')}
 				</Button>
 			</div>
 		</PopupLayout>

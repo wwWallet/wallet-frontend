@@ -574,7 +574,7 @@ const ProximitySharingPopup = ({
 					{status === PROXIMITY_SHARING_STATUS.CONNECTION_FAILED && (
 						<div className="flex w-full justify-between gap-2">
 							<Button variant="subtle" onClick={onClose}>
-								{t('messagePopup.close')}
+								{t('common.close')}
 							</Button>
 							<Button variant="primary" onClick={onConnect}>
 								{t('common.tryAgain')}
@@ -601,7 +601,7 @@ const ProximitySharingPopup = ({
 						status,
 					) && (
 						<Button variant="primary" onClick={onClose}>
-							{t('messagePopup.close')}
+							{t('common.close')}
 						</Button>
 					)}
 				</div>
