@@ -70,7 +70,7 @@ const Button = React.forwardRef<HTMLButtonElement, Props>(function Button(
 		}
 
 		const disabledClasses = !disabled ? 'hover:cursor-pointer' : 'grayscale opacity-75 cursor-not-allowed';
-		const commonClasses = `rounded-lg shadow-xs text-center font-medium flex flex-row flex-nowrap items-center justify-center gap-2 border transition-color duration-150 ${textSizeClasses} ${disabledClasses}`;
+		const commonClasses = `rounded-lg shadow-xs text-center font-medium flex flex-row flex-nowrap items-center justify-center gap-2 border transition-colors duration-150 ${textSizeClasses} ${disabledClasses}`;
 
 		switch (variant) {
 			case 'primary':
@@ -86,7 +86,7 @@ const Button = React.forwardRef<HTMLButtonElement, Props>(function Button(
 			case 'subtle':
 				return `${commonClasses} ${sizeClasses} text-lm-gray-900 dark:text-dm-gray-100 bg-lm-gray-400 dark:bg-dm-gray-600 border-transparent enabled:hover:bg-lm-gray-500 dark:enabled:hover:bg-dm-gray-500`;
 			default:
-				return `${commonClasses} ${sizeClasses} test-black dark:text-white bg-brand-lighter dark:bg-brand-darker border-lm-gray-600 dark:border-dm-gray-400 enabled:hover:bg-brand-lighter-hover enabled:hover:border-lm-gray-700 dark:enabled:hover:bg-brand-darker-hover dark:enabled:hover:border-dm-gray-300`;
+				return `${commonClasses} ${sizeClasses} text-black dark:text-white bg-brand-lighter dark:bg-brand-darker border-lm-gray-600 dark:border-dm-gray-400 enabled:hover:bg-brand-lighter-hover enabled:hover:border-lm-gray-700 dark:enabled:hover:bg-brand-darker-hover dark:enabled:hover:border-dm-gray-300`;
 		}
 	};
 
