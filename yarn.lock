@@ -1104,24 +1104,24 @@
   resolved "https://registry.yarnpkg.com/@fontsource/inter/-/inter-5.3.0.tgz#866278dc2357659f8be1755c8b67f29d3697b440"
   integrity sha512-RofMylZmjlJEfELXeNHFWBRcSs75rGU/6bV2S2jfnvv/3rPXPGe0LgUJTklcHZ9lM4OZmAVFhcJPnACfb91A3g==
 
-"@hpke/common@^1.10.0":
+"@hpke/common@^1.13.0":
+  version "1.13.0"
+  resolved "https://registry.yarnpkg.com/@hpke/common/-/common-1.13.0.tgz#1dd7b376d987751e339b08217aa44843d1cd3ba4"
+  integrity sha512-PqaJR89RWJQmt/WOGuBLrcrtXtEMbWu91XIbxDjKDTDgKvqvhlxOzQ9BAf9a0Q+yqqbTtQ0pK6KUyVi2WMehbA==
+
+"@hpke/core@^1.10.1":
   version "1.10.1"
-  resolved "https://registry.yarnpkg.com/@hpke/common/-/common-1.10.1.tgz#11f205e5ba24d558c1bd4ac671580d95d488af18"
-  integrity sha512-moJwhmtLtuxiUzzNp1jpfBfx8yefKoO9D/RCR9dmwrnc7qjJqId1rEtQz+lSlU5cabX8daToMSx/7HayXOiaFw==
-
-"@hpke/core@^1.7.5":
-  version "1.9.0"
-  resolved "https://registry.yarnpkg.com/@hpke/core/-/core-1.9.0.tgz#4eced0597787f51fdb53ad515c3d47a3abc9fe3a"
-  integrity sha512-pFxWl1nNJeQCSUFs7+GAblHvXBCjn9EPN65vdKlYQil2aURaRxfGMO6vBKGqm1YHTKwiAxJQNEI70PbSowMP9Q==
+  resolved "https://registry.yarnpkg.com/@hpke/core/-/core-1.10.1.tgz#b208a7d014d9f12edf8eb6caa728ea0db18d3a11"
+  integrity sha512-VZOk0rHC4vPsbW/fIRz7Q2IviSl0+9dRhP9yi/PmkKVKjj4vZDs1ufkN47twBFLZmiw37YFtTqBrxKAI7dlOrg==
   dependencies:
-    "@hpke/common" "^1.10.0"
+    "@hpke/common" "^1.13.0"
 
-"@hpke/dhkem-x25519@^1.6.4":
-  version "1.8.0"
-  resolved "https://registry.yarnpkg.com/@hpke/dhkem-x25519/-/dhkem-x25519-1.8.0.tgz#4b795ead9363847e82884b900e65018143d8b99a"
-  integrity sha512-S1MWWkAfu+TFxySgv5+2P3O4Mx/jk7BsoplzQaA1s3sfUJVJ2UsZsSzSsMc+FXJumLXncoJFlO6mK6mDGspfmA==
+"@hpke/dhkem-x25519@^1.8.1":
+  version "1.8.1"
+  resolved "https://registry.yarnpkg.com/@hpke/dhkem-x25519/-/dhkem-x25519-1.8.1.tgz#44d28f04992f5239cc7e596fb30c921a8188c174"
+  integrity sha512-bAshBoHmVKJY8MQdl09E8dRsfPUfWwniqCOCAOAN6IlUZzpZFI/QG6hAXqIQpu/XNDPSl0tXYBocq4423whXpg==
   dependencies:
-    "@hpke/common" "^1.10.0"
+    "@hpke/common" "^1.13.0"
 
 "@humanfs/core@^0.19.2":
   version "0.19.2"
