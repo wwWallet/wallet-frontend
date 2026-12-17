@@ -18,6 +18,7 @@ import {
 	Plus,
 	ShieldCheck,
 	SmartphoneNfcIcon,
+	TriangleAlert,
 } from 'lucide-react';
 import Dialog from './Dialog';
 
@@ -332,9 +333,10 @@ const WebauthnRegistration = ({ onSuccess }: { onSuccess: () => void }) => {
 			{authenticatorAlreadyRegistered && (
 				<div
 					role="alert"
-					className="w-full mt-2 rounded-lg bg-lm-orange/10 dark:bg-dm-orange/10 border border-lm-orange/30 dark:border-dm-orange/30 px-3 py-2"
+					className="w-full flex items-start gap-2 rounded-lg bg-lm-orange/10 dark:bg-dm-orange/10 border border-lm-orange/30 dark:border-dm-orange/30 px-3 py-2"
 				>
-					<span className="text-sm text-lm-gray-900 dark:text-white break-words">
+					<TriangleAlert size={18} className="shrink-0 text-lm-orange dark:text-dm-orange" aria-hidden="true" />
+					<span className="min-w-0 text-sm text-lm-gray-900 dark:text-white break-words">
 						{t('registerPasskey.alreadyRegisteredMessage')}
 					</span>
 				</div>

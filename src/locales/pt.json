@@ -304,7 +304,7 @@
 		"presentationMessage": "Será redirecionado para <strong>{{verifierName}}</strong>."
 	},
 	"registerPasskey": {
-		"alreadyRegisteredMessage": "Este autenticador já tem uma chave de acesso para a sua carteira. Para adicionar outra chave de acesso, escolha um autenticador diferente.",
+		"alreadyRegisteredMessage": "Este autenticador já tem uma chave de acesso. Escolha outro para adicionar uma nova.",
 		"authOnceMore": "Para concluir a configuração, por favor autentique-se novamente.",
 		"giveName": "Dê um nome a esta credencial:",
 		"messageDone": "Quase pronto!",
