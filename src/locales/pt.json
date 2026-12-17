@@ -187,6 +187,7 @@
 		"credentialTitle": "Credencial",
 		"datasetTitle": "Dataset",
 		"delete": "Eliminar credencial",
+		"deleteError": "Não foi possível eliminar a credencial. Tente novamente.",
 		"deletePopupMessage": "Tem a certeza que deseja eliminar a credencial <strong>{{credentialName}}</strong>? Se continuar, <strong>todas as apresentações que incluem esta VC serão removidas da sua atividade.</strong>",
 		"description": "Consulte as suas credenciais",
 		"details": {

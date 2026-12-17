@@ -1,6 +1,6 @@
 {
   "name": "wallet-frontend",
-  "version": "0.6.4",
+  "version": "0.6.6",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -16,7 +16,7 @@
     "axios": "^1.21.0",
     "color-convert": "^3.1.3",
     "did-resolver": "^4.1.0",
-    "i18next": "^23.2.11",
+    "i18next": "^26.3.4",
     "jose": "^4.14.4",
     "jsqr-es6": "1.4.0-1",
     "key-did-resolver": "^3.0.0",
@@ -42,7 +42,7 @@
     "typescript": "~5.9.3",
     "uuid": "^11.1.1",
     "vite-plugin-pwa": "^0.21.1",
-    "wallet-common": "git+https://github.com/wwWallet/wallet-common.git#2.1.0",
+    "wallet-common": "git+https://github.com/wwWallet/wallet-common.git#v2.1.1",
     "workbox-core": "^7.3.0",
     "workbox-expiration": "^7.3.0",
     "workbox-precaching": "^7.3.0",
@@ -99,8 +99,8 @@
     "test": "VITE_CJS_IGNORE_WARNING=true vitest run",
     "test-start": "VITE_CJS_IGNORE_WARNING=true vitest",
     "translations": "node translation_coverage/translations.js",
-    "typecheck": "tsc --noEmit && tsc --noEmit --project tsconfig.service-worker.json",
-    "typecheck:watch": "concurrently -k -n App,Worker -c yellow,magenta \"tsc --noEmit --watch --preserveWatchOutput\" \"tsc --noEmit --project tsconfig.service-worker.json --watch --preserveWatchOutput\"",
+    "typecheck": "tsc --noEmit && tsc --noEmit --project tsconfig.service-worker.json && tsc --noEmit --project tsconfig.node.json",
+    "typecheck:watch": "concurrently -k -n App,Worker,Node -c yellow,magenta,blue \"tsc --noEmit --watch --preserveWatchOutput\" \"tsc --noEmit --project tsconfig.service-worker.json --watch --preserveWatchOutput\" \"tsc --noEmit --project tsconfig.node.json --watch --preserveWatchOutput\"",
     "dev": "concurrently -k -n Types,Vite -c yellow,cyan \"yarn typecheck:watch\" \"yarn start\"",
     "dev:docker": "concurrently -k -n Types,Vite -c yellow,cyan \"yarn typecheck:watch\" \"yarn start-docker\"",
     "dev:test": "concurrently -k -n Types,Tests -c yellow,cyan \"yarn typecheck:watch\" \"yarn test-start\""
