@@ -1094,6 +1094,7 @@ export function useOpenID4VCI({
 					continue;
 				}
 				deferredCredentialRequestBuilder.setDeferredCredentialEndpoint(metadata.deferred_credential_endpoint);
+				deferredCredentialRequestBuilder.resetDpop();
 				deferredCredentialRequestBuilder.setAccessToken(pollingAccessToken);
 				deferredCredentialRequestBuilder.setCredentialIssuerIdentifier(pollingState.credentialIssuerIdentifier);
 				deferredCredentialRequestBuilder.setCredentialConfigurationId(pollingState.credentialConfigurationId);
@@ -1128,7 +1129,7 @@ export function useOpenID4VCI({
 						stateUpdated = true;
 						continue;
 					}
-					if (credentialResponse?.data?.error === 'issuance_pending') {
+					if (credentialResponse?.status === 202 || credentialResponse?.data?.error === 'issuance_pending') {
 						await openID4VCIClientStateRepository.updateState({
 							...pollingState,
 							credentialEndpoint: {
