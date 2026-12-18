@@ -371,6 +371,10 @@ export const UriHandlerProvider = ({ children }: React.PropsWithChildren) => {
 					})
 					.catch((err) => {
 						cleanCurrentUrl();
+						// reject() with no error
+						if (err === undefined) {
+							return;
+						}
 						showMessagePopup('sendCredentialProcessFailed', getAuthorizationRequestErrorMessageKey(err));
 						console.error('Failed to handle authorization req', err);
 					});
