@@ -238,6 +238,7 @@
 		"credentialTitle": "Credential",
 		"datasetTitle": "Dataset",
 		"delete": "Delete Credential",
+		"deleteError": "The credential could not be deleted. Please try again.",
 		"deletePopupMessage": "Are you sure you want to delete the <strong>{{credentialName}}</strong> credential?<br/> If you delete it, <strong>all the presentations that include this VC will be removed from your activity.</strong>",
 		"description": "View all of your credentials",
 		"details": {
@@ -444,6 +445,7 @@
 		"presentationMessage": "You will be redirected to <strong>{{verifierName}}</strong>."
 	},
 	"registerPasskey": {
+		"alreadyRegisteredMessage": "This authenticator already has a passkey. Choose a different one to add another.",
 		"authOnceMore": "To finish setting up, please authenticate with it once more.",
 		"giveName": "Give this credential a name:",
 		"messageDone": "Almost done!",
