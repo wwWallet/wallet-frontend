@@ -19,6 +19,7 @@
 		"and": "e",
 		"back": "Voltar",
 		"cancel": "Cancelar",
+		"close": "Fechar",
 		"continue": "Continuar",
 		"delete": "Eliminar",
 		"more": "Mais",
@@ -139,7 +140,6 @@
 		"welcomeBackMessage": "Bem-vindo(a) novamente à <highlight>$t(common.walletName)</highlight>"
 	},
 	"messagePopup": {
-		"close": "Fechar",
 		"credentialIssuanceAlreadyPending": {
 			"description": "Este pedido de emissão de credencial já está pendente. A carteira continuará a consultar o pedido de emissão existente.",
 			"title": "Pedido pendente"

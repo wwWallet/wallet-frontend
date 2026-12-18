@@ -19,6 +19,7 @@
 		"and": "και",
 		"back": "Πίσω",
 		"cancel": "Ακύρωση",
+		"close": "Κλείσιμο",
 		"continue": "Συνέχεια",
 		"delete": "Διαγραφή",
 		"more": "Περισσότερα",
@@ -145,7 +146,6 @@
 		"welcomeBackMessage": "Καλώς ήρθατε ξανά στο <highlight>$t(common.walletName)</highlight>"
 	},
 	"messagePopup": {
-		"close": "Κλείσιμο",
 		"credentialIssuanceAlreadyPending": {
 			"description": "Αυτό το αίτημα έκδοσης πιστοποιητικού είναι ήδη σε αναμονή. Το wallet θα συνεχίσει να ελέγχει το υπάρχον αίτημα έκδοσης.",
 			"title": "Αίτημα σε αναμονή"
