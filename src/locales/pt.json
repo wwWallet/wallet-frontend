@@ -162,6 +162,12 @@
 		"message": "Lamentamos, mas a página que procura não pode ser acedida",
 		"title": "Oops, página não encontrada!"
 	},
+	"notifications": {
+		"redirectBlocked": {
+			"message": "Não foi redirecionado porque o endereço é inválido ou não é seguro.",
+			"title": "Redirecionamento bloqueado"
+		}
+	},
 	"pageActivity": {
 		"description": "Consulte a atividade de transmissões de credenciais, com informação sobre quando e para que verifiers elas foram enviadas.",
 		"emptyCredentialDescription": "Quando partilhar esta credencial, a respetiva atividade será apresentada aqui.",

@@ -206,6 +206,10 @@
 			"message": "A new credential has arrived.",
 			"title": "New credential"
 		},
+		"redirectBlocked": {
+			"message": "You weren't redirected because the link is invalid or not secure.",
+			"title": "Redirect blocked"
+		},
 		"success": {
 			"message": "The operation completed successfully.",
 			"title": "Success"
