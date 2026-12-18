@@ -129,9 +129,9 @@ const Toast: React.FC<{
 	const byType: Record<NotificationType, string> = {
 		success: 'bg-lm-green-bg dark:bg-dm-green-bg border-transparent text-white',
 		newCredential:
-			'bg-lm-gray-100 dark:bg-dm-gray-900 border-lm-gray-400 dark:border-dm-gray-600 text-ln-gray-900 dark:text-dm-gray-100',
+			'bg-lm-gray-100 dark:bg-dm-gray-900 border-lm-gray-400 dark:border-dm-gray-600 text-lm-gray-900 dark:text-dm-gray-100',
 		error:
-			'bg-lm-gray-100 dark:bg-dm-gray-900 border-red-500 dark:border-red-400 text-ln-gray-900 dark:text-dm-gray-100',
+			'bg-lm-gray-100 dark:bg-dm-gray-900 border-red-500 dark:border-red-400 text-lm-gray-900 dark:text-dm-gray-100',
 	};
 
 	return (

@@ -23,6 +23,7 @@
 		"and": "and",
 		"back": "Back",
 		"cancel": "Cancel",
+		"close": "Close",
 		"continue": "Continue",
 		"delete": "Delete",
 		"externalPasskey": "Security key",
@@ -168,7 +169,6 @@
 			"serverError": "The authorization server encountered an unexpected error.",
 			"title": "Authorization Process Failed"
 		},
-		"close": "Close",
 		"credentialIssuanceAlreadyPending": {
 			"description": "This credential request is already pending. The wallet will continue polling the existing issuance request.",
 			"title": "Pending request"
@@ -449,6 +449,7 @@
 		"presentationMessage": "You will be redirected to <strong>{{verifierName}}</strong>."
 	},
 	"registerPasskey": {
+		"alreadyRegisteredMessage": "This authenticator already has a passkey. Choose a different one to add another.",
 		"authOnceMore": "To finish setting up, please authenticate with it once more.",
 		"giveName": "Give this credential a name:",
 		"messageDone": "Almost done!",
