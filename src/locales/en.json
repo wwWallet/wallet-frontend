@@ -198,7 +198,8 @@
 	},
 	"notFound": {
 		"homeButton": "Back to Home",
-		"message": "Sorry, the page you're looking for cannot be accessed",
+		"loginButton": "Back to Login",
+		"message": "We checked every pocket. This page may have moved or the link may be incorrect.",
 		"title": "Oops, page not found!"
 	},
 	"notifications": {

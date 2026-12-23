@@ -159,7 +159,8 @@
 	},
 	"notFound": {
 		"homeButton": "Voltar à página inicial",
-		"message": "Lamentamos, mas a página que procura não pode ser acedida",
+		"loginButton": "Voltar ao início de sessão",
+		"message": "Procurámos em todos os bolsos. A página pode ter mudado de endereço ou a ligação pode estar incorreta.",
 		"title": "Oops, página não encontrada!"
 	},
 	"notifications": {
