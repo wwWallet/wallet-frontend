@@ -9,15 +9,15 @@ import { useOnUserInactivity } from '../hooks/useOnUserInactivity';
 
 import * as keystore from './keystore';
 import type {
-	AsymmetricEncryptedContainer,
-	AsymmetricEncryptedContainerKeys,
 	EncryptedContainer,
+	EncryptedContainerKeys,
+	EncryptedContainerV1OrV0,
 	OpenedContainer,
 	PrivateData,
+	StaticEncapsulationInfo,
 	UnlockSuccess,
 	WebauthnPrfEncryptionKeyInfo,
 	WebauthnPrfSaltInfo,
-	WrappedKeyInfo,
 } from './keystore';
 import { WalletStateUtils } from './WalletStateUtils';
 import {
@@ -90,7 +90,7 @@ export function shouldMergeOpenKeystore(
 	return hasOpenKeystore && currentUserHandleB64u === targetUserHandleB64u;
 }
 
-type UnlockedContainer = [EncryptedContainer, CryptoKey, WalletStateContainerGeneric];
+type UnlockedContainer<T extends EncryptedContainerV1OrV0> = [T, CryptoKey, WalletStateContainerGeneric];
 
 function walletStatesEqual(left: WalletStateContainerGeneric, right: WalletStateContainerGeneric): boolean {
 	return (
@@ -100,9 +100,9 @@ function walletStatesEqual(left: WalletStateContainerGeneric, right: WalletState
 }
 
 async function mergeIntoUnlockedContainer(
-	unlocked: UnlockedContainer,
+	unlocked: UnlockedContainer<EncryptedContainerV1OrV0>,
 	localContainer: WalletStateContainerGeneric,
-): Promise<UnlockedContainer> {
+): Promise<UnlockedContainer<EncryptedContainerV1OrV0>> {
 	const [remotePrivateData, remoteMainKey, remoteContainer] = unlocked;
 	if (await containsHistoryOf(remoteContainer, localContainer)) {
 		// remote already has everything local has
@@ -114,7 +114,7 @@ async function mergeIntoUnlockedContainer(
 	}
 
 	const { newContainer } = await keystore.updateWalletState(
-		[keystore.assertAsymmetricEncryptedContainer(remotePrivateData), remoteMainKey],
+		[remotePrivateData, remoteMainKey],
 		mergedContainer as CurrentSchema.WalletStateContainer,
 	);
 	const [newPrivateData, newMainKey] = newContainer;
@@ -135,21 +135,18 @@ export interface LocalStorageKeystore {
 		credential: PublicKeyCredential,
 		promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 	): Promise<[EncryptedContainer, CommitCallback]>;
-	deletePrf(credentialId: Uint8Array): [EncryptedContainer, CommitCallback];
+	deletePrf(credentialId: Uint8Array): Promise<[EncryptedContainer, CommitCallback]>;
 	unlockPrf(
-		privateData: EncryptedContainer,
+		privateData: EncryptedContainerV1OrV0,
 		credential: PublicKeyCredential,
 		promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 		user: CachedUser | UserData,
-	): Promise<[EncryptedContainer, CommitCallback] | null>;
+		keepCredentialIds: Uint8Array[],
+	): Promise<[EncryptedContainerV1OrV0, CommitCallback] | null>;
 	getPrfKeyInfo(id: ArrayBuffer | ArrayBufferView): WebauthnPrfEncryptionKeyInfo | undefined;
 	getPasswordOrPrfKeyFromSession(
 		promptForPrfRetry: () => Promise<boolean | AbortSignal>,
-	): Promise<[CryptoKey, WrappedKeyInfo]>;
-	upgradePrfKey(
-		prfKeyInfo: WebauthnPrfEncryptionKeyInfo,
-		promptForPrfRetry: () => Promise<boolean | AbortSignal>,
-	): Promise<[EncryptedContainer, CommitCallback]>;
+	): Promise<[CryptoKey, StaticEncapsulationInfo]>;
 	getCachedUsers(): CachedUser[];
 	forgetCachedUser(user: CachedUser): void;
 	getUserHandleB64u(): string | null;
@@ -161,11 +158,11 @@ export interface LocalStorageKeystore {
 	): Promise<{ vpjwt: string }>;
 	generateOpenid4vciProofs(
 		requests: { nonce?: string; audience: string; issuer: string }[],
-	): Promise<[{ proof_jwts: string[] }, AsymmetricEncryptedContainer, CommitCallback]>;
+	): Promise<[{ proof_jwts: string[] }, EncryptedContainer, CommitCallback]>;
 
 	generateKeypairs(
 		n: number,
-	): Promise<[{ keypairs: keystore.CredentialKeyPair[] }, AsymmetricEncryptedContainer, CommitCallback]>;
+	): Promise<[{ keypairs: keystore.CredentialKeyPair[] }, EncryptedContainer, CommitCallback]>;
 
 	generateDeviceResponse(
 		mdocCredential: MDoc,
@@ -196,25 +193,25 @@ export interface LocalStorageKeystore {
 			instanceId: number;
 			credentialId?: number;
 		}[],
-	): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]>;
-	deleteCredentialsByBatchId(batchId: number): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]>;
+	): Promise<[{}, EncryptedContainer, CommitCallback]>;
+	deleteCredentialsByBatchId(batchId: number): Promise<[{}, EncryptedContainer, CommitCallback]>;
 	getAllCredentials(): Promise<WalletStateCredential[] | null>;
 	addPresentations(
 		presentations: { transactionId: number; data: string; usedCredentialIds: number[]; audience: string }[],
-	): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]>;
+	): Promise<[{}, EncryptedContainer, CommitCallback]>;
 	getAllPresentations(): Promise<WalletStatePresentation[] | null>;
 	saveCredentialIssuanceSessions(
 		newIssuanceSessions: WalletStateCredentialIssuanceSession[],
 		deletedSessions: number[],
-	): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]>;
+	): Promise<[{}, EncryptedContainer, CommitCallback]>;
 	getCredentialIssuanceSessionByState(state: string): Promise<WalletStateCredentialIssuanceSession | null>;
-	alterSettings(settings: WalletStateSettings): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]>;
+	alterSettings(settings: WalletStateSettings): Promise<[{}, EncryptedContainer, CommitCallback]>;
 }
 
 /** A stateful wrapper around the keystore module, storing state in the browser's localStorage and sessionStorage. */
 export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageKeystore {
 	const [cachedUsers, setCachedUsers] = useLocalStorage<CachedUser[]>('cachedUsers', []);
-	const [privateData, setPrivateData] = useState<EncryptedContainer | null>(null);
+	const [privateData, setPrivateData] = useState<EncryptedContainerV1OrV0 | null>(null);
 
 	const [globalUserHandleB64u, setGlobalUserHandleB64u, clearGlobalUserHandleB64u] = useLocalStorage<string | null>(
 		'userHandle',
@@ -278,7 +275,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 	}, [userHandleB64u, readPrivateDataFromIdb]);
 
 	const writePrivateDataOnIdb = useCallback(
-		async (privateData: EncryptedContainer | null, userHandleB64u: string) => {
+		async (privateData: EncryptedContainerV1OrV0 | null, userHandleB64u: string) => {
 			await idb.write(['privateData'], (tx) => {
 				const store = tx.objectStore('privateData');
 				return store.put({ userHandle: userHandleB64u, content: privateData });
@@ -327,7 +324,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 		userHandleB64u,
 	]);
 
-	const assertKeystoreOpen = useCallback(async (): Promise<[EncryptedContainer, CryptoKey]> => {
+	const assertKeystoreOpen = useCallback(async (): Promise<[EncryptedContainerV1OrV0, CryptoKey]> => {
 		if (privateData && mainKey) {
 			return [privateData, await keystore.importMainKey(mainKey)];
 		} else {
@@ -346,7 +343,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 					if (cu.userHandleB64u === userHandleB64u) {
 						return {
 							...cu,
-							prfKeys: privateData.prfKeys.map((keyInfo) => ({
+							prfKeys: keystore.getKeysHeader(privateData).prfKeys.map((keyInfo) => ({
 								credentialId: keyInfo.credentialId,
 								transports: keyInfo.transports,
 								prfSalt: keyInfo.prfSalt,
@@ -416,16 +413,13 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 
 	const editPrivateData = useCallback(
 		async <T>(
-			action: (container: OpenedContainer) => Promise<[T, OpenedContainer]>,
-		): Promise<[T, AsymmetricEncryptedContainer, CommitCallback]> => {
+			action: (container: OpenedContainer<EncryptedContainerV1OrV0>) => Promise<[T, OpenedContainer]>,
+		): Promise<[T, EncryptedContainer, CommitCallback]> => {
 			const [privateData, mainKey] = await assertKeystoreOpen();
 			if (!userHandleB64u) {
 				throw new Error('User handle is not set');
 			}
-			const [result, [newPrivateData, newMainKey]] = await action([
-				keystore.assertAsymmetricEncryptedContainer(privateData),
-				mainKey,
-			]);
+			const [result, [newPrivateData, newMainKey]] = await action([privateData, mainKey]);
 			// after private data update, the calculated wallet state must be re-computed
 			const [, , newCalculatedWalletState] = await keystore.openPrivateData(newMainKey, newPrivateData);
 			return [
@@ -444,14 +438,14 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 
 	const finishUnlock = useCallback(
 		async (
-			unlockSuccess: UnlockSuccess,
+			unlockSuccess: UnlockSuccess<EncryptedContainerV1OrV0>,
 			user: CachedUser | UserData | null,
 			credential: PublicKeyCredential | null,
 			promptForPrfRetry: () => Promise<boolean | AbortSignal>,
-		): Promise<keystore.EncryptedContainer> => {
+		): Promise<EncryptedContainerV1OrV0> => {
 			if (user) {
 				const targetUserHandleB64u = 'prfKeys' in user ? user.userHandleB64u : toBase64Url(user.userHandle);
-				let newEncryptedContainer: keystore.EncryptedContainer;
+				let newEncryptedContainer: EncryptedContainerV1OrV0;
 				let newMainKeyExport: BufferSource | null = null;
 				let newCalculatedWalletState: WalletState | null = null;
 
@@ -474,8 +468,8 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 					setCalculatedWalletState(foldedState);
 				} else {
 					async function mergeWithLocalEncryptedPrivateData(
-						container: [EncryptedContainer, CryptoKey, WalletStateContainerGeneric],
-					): Promise<[EncryptedContainer, CryptoKey, WalletStateContainerGeneric]> {
+						container: [EncryptedContainerV1OrV0, CryptoKey, WalletStateContainerGeneric],
+					): Promise<[EncryptedContainerV1OrV0, CryptoKey, WalletStateContainerGeneric]> {
 						const [remotePrivateData, remoteMainKey] = container;
 						const userId = UserId.fromUserHandle(new Uint8Array(fromBase64Url(targetUserHandleB64u)));
 						const localUser = await getItem('users', userId.id);
@@ -485,7 +479,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 
 						const localPrivateData: Uint8Array = localUser.privateData;
 						const parsedLocalEncryptedPrivateData = await keystore.parsePrivateData(localPrivateData);
-						if (parsedLocalEncryptedPrivateData.jwe === remotePrivateData.jwe) {
+						if (keystore.getJwe(parsedLocalEncryptedPrivateData) === keystore.getJwe(remotePrivateData)) {
 							return container;
 						}
 
@@ -499,7 +493,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 						try {
 							[localContainer, ,] = await keystore.openPrivateData(remoteMainKey, parsedLocalEncryptedPrivateData);
 						} catch (err) {
-							const hasMatchingPrfKey = parsedLocalEncryptedPrivateData.prfKeys?.some(
+							const hasMatchingPrfKey = keystore.getKeysHeader(parsedLocalEncryptedPrivateData).prfKeys?.some(
 								(k) => credential && toBase64Url(k.credentialId) === credential.id,
 							);
 
@@ -511,7 +505,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 							}
 
 							try {
-								const [unlockPrfResult] = await keystore.unlockPrf(
+								const unlockPrfResult = await keystore.unlockPrf(
 									parsedLocalEncryptedPrivateData,
 									credential,
 									promptForPrfRetry,
@@ -607,12 +601,12 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 	const init = useCallback(
 		async (
 			mainKey: CryptoKey,
-			keyInfo: AsymmetricEncryptedContainerKeys,
+			keyInfo: EncryptedContainerKeys,
 			user: UserData,
 		): Promise<EncryptedContainer> => {
 			const unlocked = await keystore.init(mainKey, keyInfo);
 			const privateData = await finishUnlock(unlocked, user, null, async () => false);
-			return privateData;
+			return privateData as EncryptedContainer;
 		},
 		[finishUnlock],
 	);
@@ -633,7 +627,11 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 
 	const getPrfKeyInfo = useCallback(
 		(id: ArrayBuffer | ArrayBufferView): WebauthnPrfEncryptionKeyInfo | undefined => {
-			return privateData?.prfKeys.find(({ credentialId }) => toBase64Url(credentialId) === toBase64Url(id));
+			if (privateData) {
+				return keystore.getKeysHeader(privateData)?.prfKeys.find(({ credentialId }) => toBase64Url(credentialId) === toBase64Url(id));
+			} else {
+				return undefined;
+			}
 		},
 		[privateData],
 	);
@@ -675,11 +673,12 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 	);
 
 	const deletePrf = useCallback(
-		(credentialId: Uint8Array): [EncryptedContainer, CommitCallback] => {
-			if (!privateData || !userHandleB64u) {
+		async (credentialId: Uint8Array): Promise<[EncryptedContainer, CommitCallback]> => {
+			const [privateData, mainKey] = await assertKeystoreOpen();
+			if (!userHandleB64u) {
 				throw new Error('Keystore is not open');
 			}
-			const newPrivateData = keystore.deletePrf(privateData, credentialId);
+			const newPrivateData = await keystore.deletePrf(privateData, credentialId, mainKey);
 			return [
 				newPrivateData,
 				async () => {
@@ -688,71 +687,46 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 				},
 			];
 		},
-		[privateData, setPrivateData, writePrivateDataOnIdb, userHandleB64u],
+		[assertKeystoreOpen, setPrivateData, writePrivateDataOnIdb, userHandleB64u],
 	);
 
 	const unlockPrf = useCallback(
 		async (
-			encryptedPrivateData: EncryptedContainer,
+			encryptedPrivateData: EncryptedContainerV1OrV0,
 			credential: PublicKeyCredential,
 			promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 			user: CachedUser | UserData | null,
-		): Promise<[EncryptedContainer, CommitCallback] | null> => {
-			const [unlockPrfResult, upgradedPrivateData] = await keystore.unlockPrf(
+			keepCredentialIds: Uint8Array[],
+		): Promise<[EncryptedContainerV1OrV0, CommitCallback] | null> => {
+			const { mainKey, privateData } = await keystore.unlockPrf(
 				encryptedPrivateData,
 				credential,
 				promptForPrfRetry,
 			);
+			const prunedContainer = (
+				(await keystore.prunePrf(privateData, keepCredentialIds, mainKey))
+				?? privateData);
 			const updatedPrivateData = await finishUnlock(
-				{
-					...unlockPrfResult,
-					privateData: upgradedPrivateData ?? unlockPrfResult.privateData,
-				},
+				{ mainKey, privateData: prunedContainer },
 				user,
 				credential,
 				promptForPrfRetry,
 			);
-			return updatedPrivateData === unlockPrfResult.privateData ? null : [updatedPrivateData, async () => {}];
+			return updatedPrivateData === privateData ? null : [updatedPrivateData, async () => {}];
 		},
 		[finishUnlock],
 	);
 
 	const getPasswordOrPrfKeyFromSession = useCallback(
-		async (promptForPrfRetry: () => Promise<boolean | AbortSignal>): Promise<[CryptoKey, WrappedKeyInfo]> => {
-			if (privateData && privateData?.prfKeys?.length > 0) {
-				const [prfKey, prfKeyInfo] = await keystore.getPrfKey(privateData, null, promptForPrfRetry);
-				return [prfKey, keystore.isPrfKeyV2(prfKeyInfo) ? prfKeyInfo : prfKeyInfo.mainKey];
+		async (promptForPrfRetry: () => Promise<boolean | AbortSignal>): Promise<[CryptoKey, StaticEncapsulationInfo]> => {
+			if (privateData && keystore.getKeysHeader(privateData)?.prfKeys?.length > 0) {
+				const [prfKey, prfKeyInfo,] = await keystore.getPrfKey(privateData, null, promptForPrfRetry);
+				return [prfKey, prfKeyInfo];
 			} else {
 				throw new Error('Session not initialized');
 			}
 		},
 		[privateData],
-	);
-
-	const upgradePrfKey = useCallback(
-		async (
-			prfKeyInfo: WebauthnPrfEncryptionKeyInfo,
-			promptForPrfRetry: () => Promise<boolean | AbortSignal>,
-		): Promise<[EncryptedContainer, CommitCallback]> => {
-			if (keystore.isPrfKeyV2(prfKeyInfo)) {
-				throw new Error('Key is already upgraded');
-			} else if (privateData) {
-				if (!userHandleB64u) {
-					throw new Error('User handle is not set');
-				}
-				const newPrivateData = await keystore.upgradePrfKey(privateData, null, prfKeyInfo, promptForPrfRetry);
-				return [
-					newPrivateData,
-					async () => {
-						await writePrivateDataOnIdb(newPrivateData, userHandleB64u);
-						setPrivateData(newPrivateData);
-					},
-				];
-			} else {
-				throw new Error('Session not initialized');
-			}
-		},
-		[privateData, setPrivateData, writePrivateDataOnIdb, userHandleB64u],
 	);
 
 	const signJwtPresentation = useCallback(
@@ -817,7 +791,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 	const generateOpenid4vciProofs = useCallback(
 		async (
 			requests: { nonce?: string; audience: string; issuer: string }[],
-		): Promise<[{ proof_jwts: string[] }, AsymmetricEncryptedContainer, CommitCallback]> =>
+		): Promise<[{ proof_jwts: string[] }, EncryptedContainer, CommitCallback]> =>
 			await editPrivateData(async (originalContainer) => {
 				const { nonce, audience, issuer } = requests[0]; // the first row is enough since the nonce remains the same
 				return await keystore.generateOpenid4vciProofs(
@@ -835,7 +809,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 	const generateKeypairs = useCallback(
 		async (
 			n: number,
-		): Promise<[{ keypairs: keystore.CredentialKeyPair[] }, AsymmetricEncryptedContainer, CommitCallback]> =>
+		): Promise<[{ keypairs: keystore.CredentialKeyPair[] }, EncryptedContainer, CommitCallback]> =>
 			await editPrivateData(async (originalContainer) => {
 				return await keystore.generateKeypairs(originalContainer, config.DID_KEY_VERSION, n);
 			}),
@@ -858,7 +832,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 				instanceId: number;
 				credentialId?: number;
 			}[],
-		): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]> => {
+		): Promise<[{}, EncryptedContainer, CommitCallback]> => {
 			let [walletStateContainer, ,] = await openPrivateData();
 			walletStateContainer = await foldOldEventsIntoBaseState(walletStateContainer);
 
@@ -898,7 +872,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 	}, [calculatedWalletState]);
 
 	const deleteCredentialsByBatchId = useCallback(
-		async (batchId: number): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]> => {
+		async (batchId: number): Promise<[{}, EncryptedContainer, CommitCallback]> => {
 			let [walletStateContainer, ,] = await openPrivateData();
 			walletStateContainer = await foldOldEventsIntoBaseState(walletStateContainer);
 			if (!calculatedWalletState) {
@@ -928,7 +902,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 	const addPresentations = useCallback(
 		async (
 			presentations: { transactionId: number; data: string; usedCredentialIds: number[]; audience: string }[],
-		): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]> => {
+		): Promise<[{}, EncryptedContainer, CommitCallback]> => {
 			let [walletStateContainer, ,] = await openPrivateData();
 			walletStateContainer = await foldOldEventsIntoBaseState(walletStateContainer);
 
@@ -958,7 +932,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 		async (
 			newIssuanceSessions: WalletStateCredentialIssuanceSession[],
 			deletedSessions: number[] = [],
-		): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]> => {
+		): Promise<[{}, EncryptedContainer, CommitCallback]> => {
 			let [walletStateContainer, ,] = await openPrivateData();
 			walletStateContainer = await foldOldEventsIntoBaseState(walletStateContainer);
 
@@ -1001,7 +975,7 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 	);
 
 	const alterSettings = useCallback(
-		async (settings: WalletStateSettings): Promise<[{}, AsymmetricEncryptedContainer, CommitCallback]> => {
+		async (settings: WalletStateSettings): Promise<[{}, EncryptedContainer, CommitCallback]> => {
 			let [walletStateContainer, ,] = await openPrivateData();
 			walletStateContainer = await foldOldEventsIntoBaseState(walletStateContainer);
 			walletStateContainer = await addAlterSettingsEvent(walletStateContainer, settings);
@@ -1024,7 +998,6 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 			unlockPrf,
 			getPrfKeyInfo,
 			getPasswordOrPrfKeyFromSession,
-			upgradePrfKey,
 			getCachedUsers,
 			forgetCachedUser,
 			getUserHandleB64u,
@@ -1052,7 +1025,6 @@ export function useLocalStorageKeystore(eventTarget: EventTarget): LocalStorageK
 			unlockPrf,
 			getPrfKeyInfo,
 			getPasswordOrPrfKeyFromSession,
-			upgradePrfKey,
 			getCachedUsers,
 			forgetCachedUser,
 			getUserHandleB64u,

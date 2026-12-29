@@ -1,4 +1,3 @@
-import { WrappedPrivateKey } from './keystore';
 import { JWK } from 'jose';
 import { sha256 } from './WalletStateUtils';
 import { compareBy, deduplicateFromRightBy, maxByKey } from '@/util';
@@ -42,6 +41,7 @@ export type WalletSessionEventDeleteCredential = {
 	credentialId: number;
 };
 
+type WrappedPrivateKey = unknown; // Backwards compatibility has been dropped
 export type CredentialKeyPair = {
 	kid: string;
 	did: string;

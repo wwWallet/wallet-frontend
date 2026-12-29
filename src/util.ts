@@ -8,7 +8,7 @@ export function toU8<T extends ArrayBufferLike>(b: ArrayBuffer | ArrayBufferView
 	if (b instanceof ArrayBuffer) {
 		return new Uint8Array(b);
 	} else {
-		return new Uint8Array(b.buffer);
+		return new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
 	}
 }
 
@@ -74,6 +74,17 @@ function reviverTaggedBinaryToUint8Array(key: string, value: any): any {
 
 export function jsonParseTaggedBinary(json: string): any {
 	return JSON.parse(json, reviverTaggedBinaryToUint8Array);
+}
+
+/** Convert all binary values in a data structure to tagged strings,
+	but without JSON-stringifying the data structure as a whole. */
+export function stringifyTaggedBinary(value: any): any {
+	return JSON.parse(jsonStringifyTaggedBinary(value));
+}
+
+/** Convert all binary-tagged strings in a data structure to binary. */
+export function parseTaggedBinary(value: any): any {
+	return jsonParseTaggedBinary(JSON.stringify(value));
 }
 
 /** Get the last element of `arr`, or `undefined` if `arr` is empty or nullish. */

@@ -235,9 +235,6 @@
 			"name": "Nome",
 			"nameInput": "Novo nome",
 			"nameInputAriaLabel": "Introduza novo nome para a chave de acesso {{passkeyLabel}}",
-			"needsPrfUpgrade": "Atualização necessária",
-			"prfUpgrade": "Atualizar",
-			"prfUpgradeAriaLabel": "Atualizar chave de acesso {{passkeyLabel}}",
 			"rename": "Renomear",
 			"renameAriaLabel": "Renomear chave de acesso {{passkeyLabel}}",
 			"saveChangesAriaLabel": "Guardar alterações para chave de acesso {{passkeyLabel}}",
@@ -268,11 +265,6 @@
 			"manageOtherPasskeys": "Gerir chaves de acesso",
 			"privacy": "Privacidade",
 			"rememberIssuer": "Relembrar issuer"
-		},
-		"upgradePrfKey": {
-			"description": "Por favor, autentique-se com a chave de acesso \"{{passkeyLabel}}\"...",
-			"error": "<p>Algo correu mal. Por favor, tente novamente.</p><p>Por favor, lembre-se que precisa de se autenticar com a chave de acesso \"{{passkeyLabel}}\".</p>",
-			"title": "A atualizar a chave de encriptação da chave de acesso"
 		}
 	},
 	"passkeyInfoPopup": {

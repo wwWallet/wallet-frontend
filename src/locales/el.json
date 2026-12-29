@@ -241,9 +241,6 @@
 			"name": "Όνομα",
 			"nameInput": "Νέο όνομα",
 			"nameInputAriaLabel": "Εισάγετε νέο όνομα για το κλειδί πρόσβασης {{passkeyLabel}}",
-			"needsPrfUpgrade": "Απαιτείται αναβάθμιση",
-			"prfUpgrade": "Αναβάθμιση",
-			"prfUpgradeAriaLabel": "Αναβάθμιση κλειδιού πρόσβασης {{passkeyLabel}}",
 			"rename": "Μετονομασία",
 			"renameAriaLabel": "Μετονομασία κλειδιού πρόσβασης {{passkeyLabel}}",
 			"saveChangesAriaLabel": "Αποθήκευση αλλαγών στο κλειδί πρόσβασης {{passkeyLabel}}",
@@ -274,11 +271,6 @@
 			"manageOtherPasskeys": "Διαχείριση Κλειδιών Πρόσβασης",
 			"privacy": "Απόρρητο",
 			"rememberIssuer": "Remember Issuer"
-		},
-		"upgradePrfKey": {
-			"description": "Παρακαλώ αυθεντικοποιηθείτε με το κλειδί πρόσβασης \"{{passkeyLabel}}\"...",
-			"error": "<p>Κάτι πήγε στραβά, δοκιμάστε ξανά.</p><p>Σημειώστε ότι πρέπει να αυθεντικοποιηθείτε με το κλειδί πρόσβασης \"{{passkeyLabel}}\".</p>",
-			"title": "Αναβάθμιση κλειδιού κρυπτογράφησης"
 		}
 	},
 	"parsing": {

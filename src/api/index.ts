@@ -6,6 +6,7 @@ import { fromBase64Url, jsonParseTaggedBinary, jsonStringifyTaggedBinary } from 
 import { AppError } from '../errors';
 import {
 	EncryptedContainer,
+	EncryptedContainerV1OrV0,
 	makeAssertionPrfExtensionInputs,
 	parsePrivateData,
 	serializePrivateData,
@@ -278,12 +279,21 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 		[getWithLocalDbKey],
 	);
 
+	const fetchAccountInfo = useCallback(
+		async (appToken: string, userUuid: string): Promise<UserData> => {
+			return (await get('/user/session/account-info', { appToken, userUuid })).data;
+		},
+		[get],
+	);
+
 	const fetchInitialData = useCallback(
-		async (appToken: string, userUuid: string): Promise<void> => {
+		async (appToken: string, userUuid: string, prefetchedAccountInfo: UserData | null): Promise<void> => {
 			try {
 				// get('/storage/vc') on home page ('/')
 				// get('/storage/vp') on home page ('/')
-				await get('/user/session/account-info', { appToken, userUuid });
+				if (!prefetchedAccountInfo) {
+					await fetchAccountInfo(appToken, userUuid);
+				}
 				await getExternalEntity('/verifier/all', { appToken }, false);
 				// getExternalEntity('/issuer/all') on credentialContext
 				// getCredentialIssuerMetadata() on credentialContext
@@ -291,7 +301,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 				console.error('Failed to perform get requests', error);
 			}
 		},
-		[get, getExternalEntity],
+		[getExternalEntity, fetchAccountInfo],
 	);
 
 	const post = useCallback(
@@ -439,6 +449,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 	const setSession = useCallback(
 		async (
 			response: AxiosResponse,
+			accountInfo: UserData | null,
 			credential: PublicKeyCredential | null,
 			authenticationType: 'signup' | 'login',
 		): Promise<void> => {
@@ -454,7 +465,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 
 			await addItem('users', response.data.uuid, response.data);
 			if (isOnline) {
-				await fetchInitialData(response.data.appToken, response.data.uuid).catch((error) =>
+				await fetchInitialData(response.data.appToken, response.data.uuid, accountInfo).catch((error) =>
 					console.error('Error in performGetRequests', error),
 				);
 			}
@@ -463,7 +474,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 	);
 
 	const updatePrivateData = useCallback(
-		async (newPrivateData: EncryptedContainer, options?: { appToken?: string }): Promise<void> => {
+		async (newPrivateData: EncryptedContainerV1OrV0, options?: { appToken?: string }): Promise<void> => {
 			try {
 				async function writeOnIndexedDB() {
 					if (!userHandle) {
@@ -644,8 +655,8 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 						})()) as any;
 
 						try {
-							const userData = finishResp.data as UserData;
-							const privateData = await parsePrivateData(userData.privateData);
+							const userData = await fetchAccountInfo(finishResp.data.appToken, finishResp.data.uuid);
+							const privateData = await parsePrivateData(finishResp.data.privateData);
 							const privateDataUpdate = await keystore.unlockPrf(
 								privateData,
 								credential,
@@ -656,6 +667,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 									// null, because then allowCredentials was empty
 									userHandle: new Uint8Array(responseUserHandle ?? userHandle),
 								},
+								userData.webauthnCredentials.map(c => c.credentialId),
 							);
 							if (privateDataUpdate) {
 								const [newPrivateData, keystoreCommit] = privateDataUpdate;
@@ -670,7 +682,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 									return Err('loginKeystoreFailed');
 								}
 							}
-							await setSession(finishResp, credential, 'login');
+							await setSession(finishResp, userData, credential, 'login');
 							return Ok.EMPTY;
 						} catch (e) {
 							console.error('Failed to open keystore', e);
@@ -698,7 +710,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 				return Err('passkeyLoginFailedServerError');
 			}
 		},
-		[post, updatePrivateDataEtag, updatePrivateData, setSession, isOnline],
+		[fetchAccountInfo, post, updatePrivateDataEtag, updatePrivateData, setSession, isOnline],
 	);
 
 	const signupWebauthn = useCallback(
@@ -770,7 +782,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 									},
 								}),
 							);
-							await setSession(finishResp, credential, 'signup');
+							await setSession(finishResp, null, credential, 'signup');
 							return Ok.EMPTY;
 						} catch (e) {
 							return Err('passkeySignupFailedServerError');

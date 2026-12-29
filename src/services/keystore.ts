@@ -7,44 +7,51 @@ import { Resolver } from 'did-resolver';
 import * as didUtil from '@cef-ebsi/key-did-resolver/dist/util.js';
 import * as config from '../config';
 import type { DidKeyVersion } from '../config';
-import { byteArrayEquals, filterObject, jsonParseTaggedBinary, jsonStringifyTaggedBinary, toBase64Url } from '../util';
+import { byteArrayEquals, filterObject, jsonParseTaggedBinary, jsonStringifyTaggedBinary, parseTaggedBinary, stringifyTaggedBinary, toBase64Url } from '../util';
 import { buildOpenId4VpSessionTranscriptBytes } from 'wallet-common';
 import { SDJwt } from '@sd-jwt/core';
 import { withHintsFromAllowCredentials } from '@/util-webauthn';
 import {
-	addDeleteKeypairEvent,
 	addNewKeypairEvent,
 	CurrentSchema,
 	foldState,
-	SchemaV1,
-	SchemaV2,
 	SchemaV3,
 } from './WalletStateSchema';
 import { createDeviceResponseForDcql, extractDevicePublicKeyJwkFromMdoc, type MDoc } from '../utils/mdocHolderContext';
 import { AppError } from '../errors';
 
 type WalletState = CurrentSchema.WalletState;
-type WalletStateContainerV2 = SchemaV2.WalletStateContainer;
 type WalletStateContainer = CurrentSchema.WalletStateContainer;
 
 const keyDidResolver = KeyDidResolver.getResolver();
 const didResolver = new Resolver(keyDidResolver);
 
-type EncryptedContainerContent = { jwe: string };
-export type EncryptedContainerKeys = {
-	mainKey?: EphemeralEncapsulationInfo;
-	prfKeys: WebauthnPrfEncryptionKeyInfo[];
-};
-export type MixedEncryptedContainer = EncryptedContainerKeys & EncryptedContainerContent;
+const CUSTOM_JWE_HEADER = "org.wwwallet";
 
-export type AsymmetricEncryptedContainerKeys = {
+export type EncryptedContainerKeys = {
+	version: 1,
 	mainKey: EphemeralEncapsulationInfo;
 	prfKeys: WebauthnPrfEncryptionKeyInfoV2[];
 };
-export type AsymmetricEncryptedContainer = AsymmetricEncryptedContainerKeys & EncryptedContainerContent;
-export type OpenedContainer = [AsymmetricEncryptedContainer, CryptoKey];
 
-export type EncryptedContainer = MixedEncryptedContainer | AsymmetricEncryptedContainer;
+export type EncryptedContainerKeysV0 = {
+	mainKey: EphemeralEncapsulationInfo;
+	prfKeys: WebauthnPrfEncryptionKeyInfoV2[];
+};
+type EncryptedContainerKeysV1OrV0 = EncryptedContainerKeys | EncryptedContainerKeysV0;
+
+export type EncryptedContainerV0 = EncryptedContainerKeysV0 & {
+	jwe: string;
+};
+/** JWE with EncryptedContainerKeys in [CUSTOM_JWE_HEADER] protected header */
+export type EncryptedContainer = string;
+export type EncryptedContainerV1OrV0 = EncryptedContainer | EncryptedContainerV0;
+
+function isV1Container(container: EncryptedContainerV1OrV0): container is EncryptedContainer {
+	return typeof container === "string";
+}
+
+export type OpenedContainer<T extends EncryptedContainerV1OrV0 = EncryptedContainer> = [T, CryptoKey];
 
 type EphemeralEncapsulationInfo = {
 	publicKey: EncapsulationPublicKeyInfo;
@@ -55,37 +62,13 @@ type EphemeralEncapsulationInfo = {
 	};
 };
 
-type StaticEncapsulationInfo = {
+export type StaticEncapsulationInfo = {
 	keypair: EncapsulationKeypairInfo;
 	unwrapKey: {
 		wrappedKey: Uint8Array<ArrayBuffer>;
 		unwrappingKey: EncapsulationUnwrappingKeyInfo;
 	};
 };
-
-function isAsymmetricEncryptedContainer(privateData: EncryptedContainer): privateData is AsymmetricEncryptedContainer {
-	return privateData.prfKeys.every(isPrfKeyV2);
-}
-
-export function assertAsymmetricEncryptedContainer(privateData: EncryptedContainer): AsymmetricEncryptedContainer {
-	if (isAsymmetricEncryptedContainer(privateData)) {
-		return privateData;
-	} else {
-		throw new AppError('keystore_not_asymmetric', 'Keystore must be upgraded to asymmetric format');
-	}
-}
-
-type SymmetricWrappedKeyInfo = {
-	wrappedKey: Uint8Array<ArrayBuffer>;
-	unwrapAlgo: 'AES-KW';
-	unwrappedKeyAlgo: KeyAlgorithm;
-};
-
-export type WrappedKeyInfo = SymmetricWrappedKeyInfo | StaticEncapsulationInfo;
-
-export function isAsymmetricWrappedKeyInfo(keyInfo: WrappedKeyInfo): keyInfo is StaticEncapsulationInfo {
-	return 'keypair' in keyInfo && 'unwrapKey' in keyInfo;
-}
 
 type EncapsulationPublicKeyInfo = {
 	importKey: {
@@ -124,22 +107,15 @@ export type WebauthnPrfSaltInfo = {
 	prfSalt: Uint8Array<ArrayBuffer>;
 };
 
-export type WebauthnPrfEncryptionKeyInfo = WebauthnPrfEncryptionKeyInfoV1 | WebauthnPrfEncryptionKeyInfoV2;
+export type WebauthnPrfEncryptionKeyInfo = WebauthnPrfEncryptionKeyInfoV2;
 type WebauthnPrfEncryptionKeyDeriveKeyParams = {
 	hkdfSalt: Uint8Array<ArrayBuffer>;
 	hkdfInfo: Uint8Array<ArrayBuffer>;
 	algorithm?: AesKeyGenParams;
 };
-type WebauthnPrfEncryptionKeyInfoV1 = WebauthnPrfSaltInfo &
-	WebauthnPrfEncryptionKeyDeriveKeyParams & {
-		mainKey: SymmetricWrappedKeyInfo;
-	};
 export type WebauthnPrfEncryptionKeyInfoV2 = WebauthnPrfSaltInfo &
 	WebauthnPrfEncryptionKeyDeriveKeyParams &
 	StaticEncapsulationInfo;
-export function isPrfKeyV2(prfKeyInfo: WebauthnPrfEncryptionKeyInfo): prfKeyInfo is WebauthnPrfEncryptionKeyInfoV2 {
-	return 'mainKey' in prfKeyInfo ? false : isAsymmetricWrappedKeyInfo(prfKeyInfo);
-}
 
 type PrfExtensionInput = { eval: { first: BufferSource } } | { evalByCredential: PrfEvalByCredential };
 type PrfEvalByCredential = { [credentialId: string]: { first: BufferSource } };
@@ -149,97 +125,6 @@ type PrfInputs = {
 	prfInput: PrfExtensionInput;
 };
 
-export type KeystoreV0PublicData = {
-	publicKey: JWK;
-	did: string;
-	alg: string;
-	verificationMethod: string;
-};
-export type KeystoreV0PrivateData = KeystoreV0PublicData & {
-	wrappedPrivateKey: WrappedPrivateKey;
-};
-
-export function isKeystoreV0PrivateData(
-	privateData: KeystoreV0PrivateData | PrivateDataV1,
-): privateData is KeystoreV0PrivateData {
-	return (
-		'publicKey' in privateData &&
-		'did' in privateData &&
-		'alg' in privateData &&
-		'verificationMethod' in privateData &&
-		'wrappedPrivateKey' in privateData
-	);
-}
-
-export function isKeystoreV1PrivateData(
-	privateData: KeystoreV0PrivateData | PrivateDataV1 | PrivateDataV2 | CurrentSchema.WalletStateContainer,
-): privateData is PrivateDataV1 {
-	return 'keypairs' in privateData;
-}
-
-export function migrateV0PrivateData(privateData: KeystoreV0PrivateData | PrivateDataV1): PrivateDataV1 {
-	if (isKeystoreV0PrivateData(privateData)) {
-		return {
-			keypairs: {
-				[privateData.did]: {
-					kid: privateData.did,
-					did: privateData.did,
-					alg: privateData.alg,
-					publicKey: privateData.publicKey,
-					wrappedPrivateKey: privateData.wrappedPrivateKey,
-				},
-			},
-		};
-	} else {
-		return privateData;
-	}
-}
-
-export function migrateV1PrivateData(privateData: PrivateDataV1 | PrivateDataV2): PrivateDataV2 {
-	if (isKeystoreV1PrivateData(privateData)) {
-		const initialWalletContainer = SchemaV1.WalletStateOperations.initialWalletStateContainer();
-		initialWalletContainer.S.keypairs = Object.values(privateData.keypairs).map((keypair) => {
-			return { kid: keypair.kid, keypair: { ...keypair } };
-		});
-		return initialWalletContainer;
-	} else {
-		return privateData;
-	}
-}
-
-export async function migrateV3PrivateData(
-	privateData: PrivateDataV2 | PrivateData,
-	encryptionKey: CryptoKey,
-): Promise<PrivateData> {
-	const state = foldState(privateData);
-	const wrappedKeypairs = state.keypairs.filter(
-		(k) => 'wrappedPrivateKey' in k.keypair,
-	) as unknown as SchemaV2.WalletState['keypairs'];
-	const unwrappedKeypairs = await Promise.all(
-		wrappedKeypairs.map(async (k) => {
-			const unwrapped = await unwrapPrivateKey(k.keypair.wrappedPrivateKey, encryptionKey, true);
-			const jwk = (await crypto.subtle.exportKey('jwk', unwrapped)) as JWK;
-			const keypair: CredentialKeyPair = {
-				kid: k.kid,
-				did: k.keypair.did,
-				alg: k.keypair.alg,
-				publicKey: k.keypair.publicKey,
-				privateKey: jwk,
-			};
-			return {
-				kid: k.kid,
-				keypair: keypair,
-			};
-		}),
-	);
-
-	for (const { kid, keypair } of unwrappedKeypairs) {
-		privateData = await addDeleteKeypairEvent(privateData as CurrentSchema.WalletStateContainer, kid);
-		privateData = await addNewKeypairEvent(privateData, kid, keypair);
-	}
-	return privateData;
-}
-
 export type CredentialKeyPair = {
 	kid: string;
 	did?: string;
@@ -248,35 +133,23 @@ export type CredentialKeyPair = {
 	privateKey: JWK;
 };
 
-export type CredentialKeyPairV1 = {
-	kid: string;
-	did: string;
-	alg: string;
-	publicKey: JWK;
-	wrappedPrivateKey: WrappedPrivateKey;
-};
-
-export type WrappedPrivateKey = {
-	privateKey: BufferSource;
-	aesGcmParams: AesGcmParams;
-	unwrappedKeyAlgo: EcKeyImportParams;
-};
-
-export type PrivateDataV1 = {
-	keypairs: {
-		[kid: string]: CredentialKeyPairV1;
-	};
-};
-
 export type PrivateData = WalletStateContainer;
-export type PrivateDataV2 = WalletStateContainerV2;
 
-export async function parsePrivateData(privateData: ArrayBuffer | ArrayBufferView): Promise<EncryptedContainer> {
-	return jsonParseTaggedBinary(new TextDecoder().decode(privateData));
+export async function parsePrivateData(privateData: ArrayBuffer | ArrayBufferView): Promise<EncryptedContainerV1OrV0> {
+	const textDecoded = new TextDecoder().decode(privateData);
+	try {
+		return jsonParseTaggedBinary(textDecoded);
+	} catch (e) {
+		return textDecoded;
+	}
 }
 
-export function serializePrivateData(privateData: EncryptedContainer): Uint8Array {
-	return new TextEncoder().encode(jsonStringifyTaggedBinary(privateData));
+export function serializePrivateData(privateData: EncryptedContainerV1OrV0): Uint8Array {
+	if (isV1Container(privateData)) {
+		return new TextEncoder().encode(privateData);
+	} else {
+		return new TextEncoder().encode(jsonStringifyTaggedBinary(privateData));
+	}
 }
 
 async function createAsymmetricMainKey(
@@ -308,8 +181,8 @@ async function createAsymmetricMainKey(
 
 export type AsyncMapFunc<T> = (value: T) => Promise<T>;
 export type WrappedMapFunc<CT, CL> = (wrappedValue: CT, update: AsyncMapFunc<CL>) => Promise<CT>;
-export async function updatePrivateData(
-	[privateData, currentMainKey]: OpenedContainer,
+export async function updatePrivateData<T extends EncryptedContainerV1OrV0>(
+	[privateData, currentMainKey]: OpenedContainer<T>,
 	update: (privateData: PrivateData) => Promise<PrivateData>,
 ): Promise<OpenedContainer> {
 	const {
@@ -318,21 +191,22 @@ export async function updatePrivateData(
 		privateKey: newMainPrivateKey,
 	} = await createAsymmetricMainKey();
 
-	const privateDataContent = await update(await decryptPrivateData(privateData.jwe, currentMainKey));
+	const [oldPrivateDataContent, keysHeader] = await decryptPrivateData(privateData, currentMainKey);
+	const privateDataContent = await update(oldPrivateDataContent);
 
 	return [
-		{
+		await encryptPrivateData(privateDataContent, newMainKey, {
+			version: 1,
 			mainKey: newMainPublicKeyInfo,
-			jwe: await encryptPrivateData(privateDataContent, newMainKey),
 			prfKeys:
-				privateData.prfKeys &&
+				keysHeader.prfKeys &&
 				(await Promise.all(
-					privateData.prfKeys.map(async (keyInfo) => ({
+					keysHeader.prfKeys.map(async (keyInfo) => ({
 						...keyInfo,
 						...(await encapsulateKey(newMainPrivateKey, keyInfo.keypair.publicKey, keyInfo.keypair, newMainKey)),
 					})),
 				)),
-		},
+		}),
 		newMainKey,
 	];
 }
@@ -342,14 +216,14 @@ export async function exportMainKey(mainKey: CryptoKey): Promise<ArrayBuffer> {
 }
 
 export async function importMainKey(exportedMainKey: BufferSource): Promise<CryptoKey> {
-	return await crypto.subtle.importKey('raw', exportedMainKey, 'AES-GCM', true, ['decrypt', 'wrapKey', 'unwrapKey']);
+	return await crypto.subtle.importKey('raw', exportedMainKey, 'AES-GCM', true, ['decrypt', 'encrypt', 'wrapKey', 'unwrapKey']);
 }
 
 export async function openPrivateData(
 	mainKey: CryptoKey,
-	privateData: EncryptedContainer,
+	privateData: EncryptedContainerV1OrV0,
 ): Promise<[PrivateData, CryptoKey, WalletState]> {
-	const openedPrivateData = await decryptPrivateData(privateData.jwe, mainKey);
+	const [openedPrivateData,] = await decryptPrivateData(privateData, mainKey);
 	const calculatedState = foldState(openedPrivateData);
 	return [openedPrivateData, mainKey, calculatedState];
 }
@@ -489,62 +363,94 @@ async function decapsulateKey(
 
 export async function unwrapKey(
 	wrappingKey: CryptoKey,
-	ephemeralInfo: EphemeralEncapsulationInfo | null,
-	keyInfo: WrappedKeyInfo,
+	ephemeralInfo: EphemeralEncapsulationInfo,
+	keyInfo: StaticEncapsulationInfo,
 	extractable: boolean = false,
 ): Promise<CryptoKey> {
-	if (isAsymmetricWrappedKeyInfo(keyInfo)) {
-		if (!ephemeralInfo) {
-			throw new Error('Missing ephemeral encapsulation info');
-		}
-		return await decapsulateKey(wrappingKey, ephemeralInfo, keyInfo, extractable, ['decrypt', 'wrapKey', 'unwrapKey']);
-	} else {
-		return await crypto.subtle.unwrapKey(
-			'raw',
-			keyInfo.wrappedKey,
-			wrappingKey,
-			keyInfo.unwrapAlgo,
-			keyInfo.unwrappedKeyAlgo,
-			extractable,
-			['decrypt', 'wrapKey', 'unwrapKey'],
+	if (!ephemeralInfo) {
+		throw new Error('Missing ephemeral encapsulation info');
+	}
+	return await decapsulateKey(wrappingKey, ephemeralInfo, keyInfo, extractable, ['decrypt', 'wrapKey', 'unwrapKey']);
+}
+
+async function encryptContainer(
+	content: Uint8Array,
+	encryptionKey: CryptoKey,
+	containerKeys: Omit<EncryptedContainerKeys, "version">,
+): Promise<string> {
+	const keysHeader: EncryptedContainerKeys = {
+		...containerKeys,
+		version: 1,
+	};
+	return await new jose.CompactEncrypt(content)
+		.setProtectedHeader({
+			alg: 'A256GCMKW',
+			enc: 'A256GCM',
+			[CUSTOM_JWE_HEADER]: stringifyTaggedBinary(keysHeader),
+		})
+		.encrypt(encryptionKey, { crit: { [CUSTOM_JWE_HEADER]: true } });
+}
+
+async function encryptPrivateData(
+	privateData: PrivateData,
+	encryptionKey: CryptoKey,
+	containerKeys: EncryptedContainerKeys,
+): Promise<string> {
+	return encryptContainer(
+		new TextEncoder().encode(jsonStringifyTaggedBinary(privateData)),
+		encryptionKey,
+		containerKeys,
+	);
+}
+
+async function decryptContainer(
+	container: EncryptedContainerV1OrV0,
+	encryptionKey: CryptoKey,
+): Promise<[Uint8Array, EncryptedContainerKeysV1OrV0]> {
+	const options = {
+		contentEncryptionAlgorithms: ['A256GCM'],
+		keyManagementAlgorithms: ['A256GCMKW'],
+	};
+	if (isV1Container(container)) {
+		const decrypted = await jose.compactDecrypt(
+			container,
+			encryptionKey,
+			{ ...options, crit: { [CUSTOM_JWE_HEADER]: true } },
 		);
+		return [decrypted.plaintext, parseTaggedBinary(decrypted.protectedHeader[CUSTOM_JWE_HEADER])];
+
+	} else {
+		return [
+			(await jose.compactDecrypt(container.jwe, encryptionKey, options)).plaintext,
+			{ mainKey: container.mainKey, prfKeys: container.prfKeys },
+		];
 	}
 }
 
-async function unwrapPrivateKey(
-	wrappedPrivateKey: WrappedPrivateKey,
-	wrappingKey: CryptoKey,
-	extractable: boolean = false,
-): Promise<CryptoKey> {
-	return await crypto.subtle.unwrapKey(
-		'jwk',
-		wrappedPrivateKey.privateKey,
-		wrappingKey,
-		wrappedPrivateKey.aesGcmParams,
-		wrappedPrivateKey.unwrappedKeyAlgo,
-		extractable,
-		['sign'],
-	);
+export function getJwe(container: EncryptedContainerV1OrV0): string {
+	if (isV1Container(container)) {
+		return container;
+	} else {
+		return container.jwe;
+	}
 }
 
-async function encryptPrivateData(privateData: PrivateData, encryptionKey: CryptoKey): Promise<string> {
-	const cleartext = new TextEncoder().encode(jsonStringifyTaggedBinary(privateData));
-	return await new jose.CompactEncrypt(cleartext)
-		.setProtectedHeader({ alg: 'A256GCMKW', enc: 'A256GCM' })
-		.encrypt(encryptionKey);
+export function getKeysHeader(container: EncryptedContainerV1OrV0): EncryptedContainerKeys | EncryptedContainerKeysV0 {
+	if (isV1Container(container)) {
+		const header = jose.decodeProtectedHeader(container);
+		return parseTaggedBinary(header[CUSTOM_JWE_HEADER]);
+
+	} else {
+		return { mainKey: container.mainKey, prfKeys: container.prfKeys };
+	}
 }
 
-async function decryptPrivateData(privateDataJwe: string, encryptionKey: CryptoKey): Promise<PrivateData> {
-	return migrateV3PrivateData(
-		migrateV1PrivateData(
-			migrateV0PrivateData(
-				jsonParseTaggedBinary(
-					new TextDecoder().decode((await jose.compactDecrypt(privateDataJwe, encryptionKey)).plaintext),
-				),
-			),
-		),
-		encryptionKey,
-	);
+async function decryptPrivateData(
+	container: EncryptedContainerV1OrV0,
+	encryptionKey: CryptoKey,
+): Promise<[PrivateData, EncryptedContainerKeysV1OrV0]> {
+	const [cleartext, keys] = await decryptContainer(container, encryptionKey);
+	return [jsonParseTaggedBinary(new TextDecoder().decode(cleartext)), keys];
 }
 
 async function derivePrfKey(
@@ -672,7 +578,7 @@ async function getPrfOutput(
 	}
 }
 
-async function createPrfKey(
+export async function createPrfKey(
 	credential: PublicKeyCredential,
 	prfSalt: Uint8Array<ArrayBuffer>,
 	mainKeyInfo: EphemeralEncapsulationInfo,
@@ -701,129 +607,116 @@ async function createPrfKey(
 }
 
 export async function getPrfKey(
-	privateData: EncryptedContainer,
+	privateData: EncryptedContainerV1OrV0,
 	credential: PublicKeyCredential | null,
 	promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 ): Promise<[CryptoKey, WebauthnPrfEncryptionKeyInfo, PublicKeyCredential]> {
+	const keysHeader: EncryptedContainerKeysV1OrV0 = getKeysHeader(privateData);
 	const [prfOutput, prfCredential] = await getPrfOutput(
 		credential,
-		makeAssertionPrfExtensionInputs(privateData.prfKeys),
+		makeAssertionPrfExtensionInputs(keysHeader.prfKeys),
 		promptForPrfRetry,
 	);
-	const keyInfo = privateData.prfKeys.find((keyInfo) => toBase64Url(keyInfo.credentialId) === prfCredential.id);
+	const keyInfo = keysHeader.prfKeys.find((keyInfo) => toBase64Url(keyInfo.credentialId) === prfCredential.id);
 	if (keyInfo === undefined) {
 		throw new Error('PRF key not found');
 	}
 	return [await derivePrfKey(prfOutput, keyInfo), keyInfo, prfCredential];
 }
 
-export async function upgradePrfKey(
-	privateData: EncryptedContainer,
-	credential: PublicKeyCredential | null,
-	prfKeyInfo: WebauthnPrfEncryptionKeyInfoV1,
-	promptForPrfRetry: () => Promise<boolean | AbortSignal>,
-): Promise<EncryptedContainer> {
-	const [prfKey, , prfCredential] = await getPrfKey(
-		{
-			...privateData,
-			prfKeys: privateData.prfKeys.filter(
-				(keyInfo) => toBase64Url(keyInfo.credentialId) === toBase64Url(prfKeyInfo.credentialId),
-			),
-		},
-		credential,
-		promptForPrfRetry,
-	);
-
-	const mainKey = await unwrapKey(prfKey, null, prfKeyInfo.mainKey, true);
-	const mainKeyInfo = privateData.mainKey || (await createAsymmetricMainKey(mainKey)).keyInfo;
-
-	const newPrivateData = {
-		...privateData,
-		mainKey: mainKeyInfo,
-		prfKeys: await Promise.all(
-			privateData.prfKeys.map(async (prfKeyItem) => {
-				if (toBase64Url(prfKeyItem.credentialId) === prfCredential.id) {
-					const newPrfKeyInfo = await createPrfKey(
-						prfCredential,
-						prfKeyInfo.prfSalt,
-						mainKeyInfo,
-						mainKey,
-						async () => false,
-					);
-					return newPrfKeyInfo;
-				} else {
-					return prfKeyItem;
-				}
-			}),
-		),
-	};
-
-	return newPrivateData;
-}
-
 export async function addPrf(
-	privateData: EncryptedContainer,
+	container: EncryptedContainerV1OrV0,
 	credential: PublicKeyCredential,
 	mainKey: CryptoKey,
 	promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 ): Promise<EncryptedContainer> {
+	const [privateData, keysHeader] = await decryptContainer(container, mainKey)
+
 	const prfSalt = crypto.getRandomValues(new Uint8Array(32));
-	const mainKeyInfo = privateData.mainKey || (await createAsymmetricMainKey(mainKey)).keyInfo;
-
-	const keyInfo = await createPrfKey(credential, prfSalt, mainKeyInfo, mainKey, promptForPrfRetry);
-	return {
-		...privateData,
-		prfKeys: [...privateData.prfKeys, keyInfo],
+	const keyInfo = await createPrfKey(credential, prfSalt, keysHeader.mainKey, mainKey, promptForPrfRetry);
+	const newKeysHeader = {
+		...keysHeader,
+		prfKeys: [
+			...keysHeader.prfKeys.filter((ki) => toBase64Url(ki.credentialId) !== toBase64Url(keyInfo.credentialId)),
+			keyInfo,
+		],
 	};
+
+	return encryptContainer(privateData, mainKey, newKeysHeader);
 }
 
-export function deletePrf(privateData: EncryptedContainer, credentialId: Uint8Array): EncryptedContainer {
-	return {
-		...privateData,
-		prfKeys: privateData.prfKeys.filter((keyInfo) => toBase64Url(keyInfo.credentialId) !== toBase64Url(credentialId)),
+export async function deletePrf(
+	container: EncryptedContainerV1OrV0,
+	credentialId: Uint8Array,
+	mainKey: CryptoKey,
+): Promise<EncryptedContainer> {
+	const [privateData, keysHeader] = await decryptContainer(container, mainKey)
+	const newKeysHeader = {
+		...keysHeader,
+		prfKeys: keysHeader.prfKeys.filter((keyInfo) => toBase64Url(keyInfo.credentialId) !== toBase64Url(credentialId)),
 	};
+	return encryptContainer(privateData, mainKey, newKeysHeader);
 }
 
-export type UnlockSuccess = {
+export async function prunePrf(
+	container: EncryptedContainerV1OrV0,
+	keepCredentialIds: Uint8Array[],
+	mainKey: CryptoKey,
+): Promise<EncryptedContainer | null> {
+	const keepIds = new Set(keepCredentialIds.map(id => toBase64Url(id)));
+	const keysHeader = getKeysHeader(container);
+	const newKeysHeader = {
+		...keysHeader,
+		prfKeys: keysHeader.prfKeys.filter((keyInfo) => keepIds.has(toBase64Url(keyInfo.credentialId))),
+	};
+	if (newKeysHeader.prfKeys.length === 0) {
+		throw new Error("Cannot remove all PRF keys from keystore");
+	} else if (newKeysHeader.prfKeys.length === keysHeader.prfKeys.length) {
+		return null;
+	} else {
+		const [privateData,] = await decryptContainer(container, mainKey)
+		return encryptContainer(privateData, mainKey, newKeysHeader);
+	}
+}
+
+export type UnlockSuccess<T> = {
 	mainKey: CryptoKey;
-	privateData: EncryptedContainer;
+	privateData: T;
 };
-export async function unlock(mainKey: CryptoKey, privateData: EncryptedContainer): Promise<UnlockSuccess> {
-	await decryptPrivateData(privateData.jwe, mainKey); // Throw error if decryption fails
+export async function unlock<T extends EncryptedContainerV1OrV0>(
+	mainKey: CryptoKey,
+	privateData: T,
+): Promise<UnlockSuccess<T>> {
+	await decryptPrivateData(privateData, mainKey); // Throw error if decryption fails
 	return {
 		mainKey,
 		privateData,
 	};
 }
 
-export async function unlockPrf(
-	privateData: EncryptedContainer,
+export async function unlockPrf<T extends EncryptedContainerV1OrV0>(
+	privateData: T,
 	credential: PublicKeyCredential,
 	promptForPrfRetry: () => Promise<boolean | AbortSignal>,
-): Promise<[UnlockSuccess, EncryptedContainer | null]> {
-	const [prfKey, keyInfo, prfCredential] = await getPrfKey(privateData, credential, promptForPrfRetry);
-	let mainKey: CryptoKey;
-	if (isPrfKeyV2(keyInfo)) {
-		if (!privateData.mainKey) {
-			throw new Error('Main key is required for PRF v2');
-		}
-		mainKey = await decapsulateKey(prfKey, privateData.mainKey, keyInfo, true, ['decrypt', 'wrapKey', 'unwrapKey']);
-	} else {
-		mainKey = await unwrapKey(prfKey, null, keyInfo.mainKey, true);
-	}
-
-	const newPrivateData = isPrfKeyV2(keyInfo)
-		? null
-		: await upgradePrfKey(privateData, prfCredential, keyInfo, promptForPrfRetry);
-
-	return [await unlock(mainKey, privateData), newPrivateData];
+): Promise<UnlockSuccess<T>> {
+	const [prfKey, keyInfo,] = await getPrfKey(privateData, credential, promptForPrfRetry);
+	const keysHeader = getKeysHeader(privateData);
+	const mainKey: CryptoKey = await decapsulateKey(
+		prfKey,
+		keysHeader.mainKey,
+		keyInfo,
+		true,
+		['decrypt', 'encrypt', 'wrapKey', 'unwrapKey'],
+	);
+	return await unlock(mainKey, privateData);
 }
 
-export async function init(mainKey: CryptoKey, keyInfo: AsymmetricEncryptedContainerKeys): Promise<UnlockSuccess> {
-	const privateData: EncryptedContainer = {
-		...keyInfo,
-		jwe: await encryptPrivateData(SchemaV3.WalletStateOperations.initialWalletStateContainer(), mainKey),
-	};
+export async function init(mainKey: CryptoKey, keyInfo: EncryptedContainerKeys): Promise<UnlockSuccess<EncryptedContainer>> {
+	const privateData: EncryptedContainer = await encryptPrivateData(
+		SchemaV3.WalletStateOperations.initialWalletStateContainer(),
+		mainKey,
+		keyInfo,
+	);
 	return await unlock(mainKey, privateData);
 }
 
@@ -831,12 +724,13 @@ export async function initPrf(
 	credential: PublicKeyCredential,
 	prfSalt: Uint8Array<ArrayBuffer>,
 	promptForPrfRetry: () => Promise<boolean | AbortSignal>,
-): Promise<{ mainKey: CryptoKey; keyInfo: AsymmetricEncryptedContainerKeys }> {
+): Promise<{ mainKey: CryptoKey; keyInfo: EncryptedContainerKeys }> {
 	const mainKeyInfo = await createAsymmetricMainKey();
 	const keyInfo = await createPrfKey(credential, prfSalt, mainKeyInfo.keyInfo, mainKeyInfo.mainKey, promptForPrfRetry);
 	return {
 		mainKey: mainKeyInfo.mainKey,
 		keyInfo: {
+			version: 1,
 			mainKey: mainKeyInfo.keyInfo,
 			prfKeys: [keyInfo],
 		},
@@ -883,8 +777,8 @@ async function createW3CDID(publicKey: CryptoKey): Promise<{ didKeyString: strin
 	return { didKeyString };
 }
 
-export async function updateWalletState(
-	[privateData, mainKey]: OpenedContainer,
+export async function updateWalletState<T extends EncryptedContainerV1OrV0>(
+	[privateData, mainKey]: OpenedContainer<T>,
 	walletStateContainer: WalletStateContainer,
 ): Promise<{ newContainer: OpenedContainer }> {
 	return {
@@ -897,8 +791,8 @@ export async function updateWalletState(
 	};
 }
 
-async function addNewCredentialKeypairs(
-	[privateData, mainKey]: OpenedContainer,
+async function addNewCredentialKeypairs<T extends EncryptedContainerV1OrV0>(
+	[privateData, mainKey]: OpenedContainer<T>,
 	didKeyVersion: DidKeyVersion,
 	deriveKid: (publicKey: CryptoKey, did: string | undefined) => Promise<string>,
 	numberOfKeyPairs: number = 1,
@@ -1020,8 +914,8 @@ export async function signJwtPresentation(
 	return { vpjwt: jws };
 }
 
-export async function generateOpenid4vciProofs(
-	container: OpenedContainer,
+export async function generateOpenid4vciProofs<T extends EncryptedContainerV1OrV0>(
+	container: OpenedContainer<T>,
 	didKeyVersion: DidKeyVersion,
 	nonce: string | undefined,
 	audience: string,
@@ -1062,8 +956,8 @@ export async function generateOpenid4vciProofs(
 	return [{ proof_jwts: proof_jwts }, newPrivateData];
 }
 
-export async function generateKeypairs(
-	container: OpenedContainer,
+export async function generateKeypairs<T extends EncryptedContainerV1OrV0>(
+	container: OpenedContainer<T>,
 	didKeyVersion: DidKeyVersion,
 	numberOfKeyPairs: number = 1,
 ): Promise<[{ keypairs: CredentialKeyPair[] }, OpenedContainer]> {
