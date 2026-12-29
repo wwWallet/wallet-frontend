@@ -7,16 +7,19 @@ import { Resolver } from 'did-resolver';
 import * as didUtil from '@cef-ebsi/key-did-resolver/dist/util.js';
 import * as config from '../config';
 import type { DidKeyVersion } from '../config';
-import { byteArrayEquals, filterObject, jsonParseTaggedBinary, jsonStringifyTaggedBinary, parseTaggedBinary, stringifyTaggedBinary, toBase64Url } from '../util';
+import {
+	byteArrayEquals,
+	filterObject,
+	jsonParseTaggedBinary,
+	jsonStringifyTaggedBinary,
+	parseTaggedBinary,
+	stringifyTaggedBinary,
+	toBase64Url,
+} from '../util';
 import { buildOpenId4VpSessionTranscriptBytes } from 'wallet-common';
 import { SDJwt } from '@sd-jwt/core';
 import { withHintsFromAllowCredentials } from '@/util-webauthn';
-import {
-	addNewKeypairEvent,
-	CurrentSchema,
-	foldState,
-	SchemaV3,
-} from './WalletStateSchema';
+import { addNewKeypairEvent, CurrentSchema, foldState, SchemaV3 } from './WalletStateSchema';
 import { createDeviceResponseForDcql, extractDevicePublicKeyJwkFromMdoc, type MDoc } from '../utils/mdocHolderContext';
 import { AppError } from '../errors';
 
@@ -26,10 +29,10 @@ type WalletStateContainer = CurrentSchema.WalletStateContainer;
 const keyDidResolver = KeyDidResolver.getResolver();
 const didResolver = new Resolver(keyDidResolver);
 
-const CUSTOM_JWE_HEADER = "org.wwwallet";
+const CUSTOM_JWE_HEADER = 'org.wwwallet';
 
 export type EncryptedContainerKeys = {
-	version: 1,
+	version: 1;
 	mainKey: EphemeralEncapsulationInfo;
 	prfKeys: WebauthnPrfEncryptionKeyInfoV2[];
 };
@@ -48,7 +51,7 @@ export type EncryptedContainer = string;
 export type EncryptedContainerV1OrV0 = EncryptedContainer | EncryptedContainerV0;
 
 function isV1Container(container: EncryptedContainerV1OrV0): container is EncryptedContainer {
-	return typeof container === "string";
+	return typeof container === 'string';
 }
 
 export type OpenedContainer<T extends EncryptedContainerV1OrV0 = EncryptedContainer> = [T, CryptoKey];
@@ -216,14 +219,19 @@ export async function exportMainKey(mainKey: CryptoKey): Promise<ArrayBuffer> {
 }
 
 export async function importMainKey(exportedMainKey: BufferSource): Promise<CryptoKey> {
-	return await crypto.subtle.importKey('raw', exportedMainKey, 'AES-GCM', true, ['decrypt', 'encrypt', 'wrapKey', 'unwrapKey']);
+	return await crypto.subtle.importKey('raw', exportedMainKey, 'AES-GCM', true, [
+		'decrypt',
+		'encrypt',
+		'wrapKey',
+		'unwrapKey',
+	]);
 }
 
 export async function openPrivateData(
 	mainKey: CryptoKey,
 	privateData: EncryptedContainerV1OrV0,
 ): Promise<[PrivateData, CryptoKey, WalletState]> {
-	const [openedPrivateData,] = await decryptPrivateData(privateData, mainKey);
+	const [openedPrivateData] = await decryptPrivateData(privateData, mainKey);
 	const calculatedState = foldState(openedPrivateData);
 	return [openedPrivateData, mainKey, calculatedState];
 }
@@ -376,7 +384,7 @@ export async function unwrapKey(
 async function encryptContainer(
 	content: Uint8Array,
 	encryptionKey: CryptoKey,
-	containerKeys: Omit<EncryptedContainerKeys, "version">,
+	containerKeys: Omit<EncryptedContainerKeys, 'version'>,
 ): Promise<string> {
 	const keysHeader: EncryptedContainerKeys = {
 		...containerKeys,
@@ -412,13 +420,11 @@ async function decryptContainer(
 		keyManagementAlgorithms: ['A256GCMKW'],
 	};
 	if (isV1Container(container)) {
-		const decrypted = await jose.compactDecrypt(
-			container,
-			encryptionKey,
-			{ ...options, crit: { [CUSTOM_JWE_HEADER]: true } },
-		);
+		const decrypted = await jose.compactDecrypt(container, encryptionKey, {
+			...options,
+			crit: { [CUSTOM_JWE_HEADER]: true },
+		});
 		return [decrypted.plaintext, parseTaggedBinary(decrypted.protectedHeader[CUSTOM_JWE_HEADER])];
-
 	} else {
 		return [
 			(await jose.compactDecrypt(container.jwe, encryptionKey, options)).plaintext,
@@ -439,7 +445,6 @@ export function getKeysHeader(container: EncryptedContainerV1OrV0): EncryptedCon
 	if (isV1Container(container)) {
 		const header = jose.decodeProtectedHeader(container);
 		return parseTaggedBinary(header[CUSTOM_JWE_HEADER]);
-
 	} else {
 		return { mainKey: container.mainKey, prfKeys: container.prfKeys };
 	}
@@ -630,7 +635,7 @@ export async function addPrf(
 	mainKey: CryptoKey,
 	promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 ): Promise<EncryptedContainer> {
-	const [privateData, keysHeader] = await decryptContainer(container, mainKey)
+	const [privateData, keysHeader] = await decryptContainer(container, mainKey);
 
 	const prfSalt = crypto.getRandomValues(new Uint8Array(32));
 	const keyInfo = await createPrfKey(credential, prfSalt, keysHeader.mainKey, mainKey, promptForPrfRetry);
@@ -650,7 +655,7 @@ export async function deletePrf(
 	credentialId: Uint8Array,
 	mainKey: CryptoKey,
 ): Promise<EncryptedContainer> {
-	const [privateData, keysHeader] = await decryptContainer(container, mainKey)
+	const [privateData, keysHeader] = await decryptContainer(container, mainKey);
 	const newKeysHeader = {
 		...keysHeader,
 		prfKeys: keysHeader.prfKeys.filter((keyInfo) => toBase64Url(keyInfo.credentialId) !== toBase64Url(credentialId)),
@@ -663,18 +668,18 @@ export async function prunePrf(
 	keepCredentialIds: Uint8Array[],
 	mainKey: CryptoKey,
 ): Promise<EncryptedContainer | null> {
-	const keepIds = new Set(keepCredentialIds.map(id => toBase64Url(id)));
+	const keepIds = new Set(keepCredentialIds.map((id) => toBase64Url(id)));
 	const keysHeader = getKeysHeader(container);
 	const newKeysHeader = {
 		...keysHeader,
 		prfKeys: keysHeader.prfKeys.filter((keyInfo) => keepIds.has(toBase64Url(keyInfo.credentialId))),
 	};
 	if (newKeysHeader.prfKeys.length === 0) {
-		throw new Error("Cannot remove all PRF keys from keystore");
+		throw new Error('Cannot remove all PRF keys from keystore');
 	} else if (newKeysHeader.prfKeys.length === keysHeader.prfKeys.length) {
 		return null;
 	} else {
-		const [privateData,] = await decryptContainer(container, mainKey)
+		const [privateData] = await decryptContainer(container, mainKey);
 		return encryptContainer(privateData, mainKey, newKeysHeader);
 	}
 }
@@ -699,19 +704,21 @@ export async function unlockPrf<T extends EncryptedContainerV1OrV0>(
 	credential: PublicKeyCredential,
 	promptForPrfRetry: () => Promise<boolean | AbortSignal>,
 ): Promise<UnlockSuccess<T>> {
-	const [prfKey, keyInfo,] = await getPrfKey(privateData, credential, promptForPrfRetry);
+	const [prfKey, keyInfo] = await getPrfKey(privateData, credential, promptForPrfRetry);
 	const keysHeader = getKeysHeader(privateData);
-	const mainKey: CryptoKey = await decapsulateKey(
-		prfKey,
-		keysHeader.mainKey,
-		keyInfo,
-		true,
-		['decrypt', 'encrypt', 'wrapKey', 'unwrapKey'],
-	);
+	const mainKey: CryptoKey = await decapsulateKey(prfKey, keysHeader.mainKey, keyInfo, true, [
+		'decrypt',
+		'encrypt',
+		'wrapKey',
+		'unwrapKey',
+	]);
 	return await unlock(mainKey, privateData);
 }
 
-export async function init(mainKey: CryptoKey, keyInfo: EncryptedContainerKeys): Promise<UnlockSuccess<EncryptedContainer>> {
+export async function init(
+	mainKey: CryptoKey,
+	keyInfo: EncryptedContainerKeys,
+): Promise<UnlockSuccess<EncryptedContainer>> {
 	const privateData: EncryptedContainer = await encryptPrivateData(
 		SchemaV3.WalletStateOperations.initialWalletStateContainer(),
 		mainKey,

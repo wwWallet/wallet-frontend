@@ -9,11 +9,10 @@ import { CurrentSchema, foldState, mergeEventHistories } from './WalletStateSche
 import { getItem } from '../indexedDB';
 import { jsonStringifyTaggedBinary, toBase64Url } from '../util';
 
-
 /** Format a string approximating the shape of a compact JWE with an `org.wwwallet.prfKeys` header. */
 function mockJwe(prfKeys: keystoreApi.WebauthnPrfEncryptionKeyInfo[] | undefined, placeholder: string): string {
 	const header = {
-		"org.wwwallet": { version: 1, prfKeys },
+		'org.wwwallet': { version: 1, prfKeys },
 	};
 	const headerB64u = toBase64Url(new TextEncoder().encode(jsonStringifyTaggedBinary(header)));
 	return `${headerB64u}...${placeholder}.`;
@@ -263,9 +262,7 @@ describe('unlocking with locally cached encrypted private data', () => {
 		local = mockJwe([{ credentialId: new Uint8Array([0xaa]) } as any], 'local');
 		vi.mocked(getItem).mockResolvedValue(null);
 		vi.mocked(keystoreApi.parsePrivateData).mockClear();
-		vi.mocked(keystoreApi.unlockPrf)
-			.mockReset()
-			.mockResolvedValue({ privateData: remote, mainKey: remoteKey });
+		vi.mocked(keystoreApi.unlockPrf).mockReset().mockResolvedValue({ privateData: remote, mainKey: remoteKey });
 		vi.mocked(keystoreApi.openPrivateData)
 			.mockReset()
 			.mockImplementation(async (key, data) => {
@@ -332,7 +329,10 @@ describe('unlocking with locally cached encrypted private data', () => {
 			const { result } = renderHook(() => useLocalStorageKeystore(eventTarget));
 
 			await act(async () => {
-				await result.current.unlockPrf(local, credentialA, promptForPrfRetry, userA, [new Uint8Array([0xaa]), new Uint8Array([0xbb])]);
+				await result.current.unlockPrf(local, credentialA, promptForPrfRetry, userA, [
+					new Uint8Array([0xaa]),
+					new Uint8Array([0xbb]),
+				]);
 			});
 			expect(result.current.isOpen()).toBe(true);
 			expect(result.current.getUserHandleB64u()).toBe(toBase64Url(userA.userHandle));
@@ -489,7 +489,9 @@ describe('unlocking with locally cached encrypted private data', () => {
 		}
 		const { result } = renderHook(() => useLocalStorageKeystore(eventTarget));
 		await act(async () => {
-			await expect(result.current.unlockPrf(remote, credential, promptForPrfRetry, user, [new Uint8Array([0xaa])])).rejects.toBe(error);
+			await expect(
+				result.current.unlockPrf(remote, credential, promptForPrfRetry, user, [new Uint8Array([0xaa])]),
+			).rejects.toBe(error);
 		});
 		expect(put).not.toHaveBeenCalled();
 		expect(result.current.isOpen()).toBe(false);

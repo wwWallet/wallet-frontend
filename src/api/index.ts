@@ -667,7 +667,7 @@ export function useApi(isOnlineProp: boolean | null = true): BackendApi {
 									// null, because then allowCredentials was empty
 									userHandle: new Uint8Array(responseUserHandle ?? userHandle),
 								},
-								userData.webauthnCredentials.map(c => c.credentialId),
+								userData.webauthnCredentials.map((c) => c.credentialId),
 							);
 							if (privateDataUpdate) {
 								const [newPrivateData, keystoreCommit] = privateDataUpdate;

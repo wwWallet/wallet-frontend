@@ -257,8 +257,14 @@ describe('The keystore', () => {
 
 			assert.deepEqual(privateData.prfKeys[0].keypair, newKeysHeader.prfKeys[0].keypair);
 			assert.deepEqual(privateData.prfKeys[1].keypair, newKeysHeader.prfKeys[1].keypair);
-			assert.equal(toBase64Url(privateData.prfKeys[0].credentialId), toBase64Url(newKeysHeader.prfKeys[0].credentialId));
-			assert.equal(toBase64Url(privateData.prfKeys[1].credentialId), toBase64Url(newKeysHeader.prfKeys[1].credentialId));
+			assert.equal(
+				toBase64Url(privateData.prfKeys[0].credentialId),
+				toBase64Url(newKeysHeader.prfKeys[0].credentialId),
+			);
+			assert.equal(
+				toBase64Url(privateData.prfKeys[1].credentialId),
+				toBase64Url(newKeysHeader.prfKeys[1].credentialId),
+			);
 
 			for (const unlocked of [
 				await keystore.unlockPrf(newPrivateData, mockCredential1, async () => false),
@@ -307,8 +313,14 @@ describe('The keystore', () => {
 
 			assert.deepEqual(privateData.prfKeys[0].keypair, newKeysHeader.prfKeys[0].keypair);
 			assert.deepEqual(privateData.prfKeys[1].keypair, newKeysHeader.prfKeys[1].keypair);
-			assert.strictEqual(toBase64Url(privateData.prfKeys[0].credentialId), toBase64Url(newKeysHeader.prfKeys[0].credentialId));
-			assert.strictEqual(toBase64Url(privateData.prfKeys[1].credentialId), toBase64Url(newKeysHeader.prfKeys[1].credentialId));
+			assert.strictEqual(
+				toBase64Url(privateData.prfKeys[0].credentialId),
+				toBase64Url(newKeysHeader.prfKeys[0].credentialId),
+			);
+			assert.strictEqual(
+				toBase64Url(privateData.prfKeys[1].credentialId),
+				toBase64Url(newKeysHeader.prfKeys[1].credentialId),
+			);
 
 			const oldUnlocked = await keystore.unlockPrf(privateData, mockCredential1, async () => false);
 			const [oldPrivateDataContent, ,] = await keystore.openPrivateData(oldUnlocked.mainKey, oldUnlocked.privateData);
@@ -343,11 +355,7 @@ describe('The keystore', () => {
 			id: privateDataV0.prfKeys[0].credentialId,
 			prfOutput: fromBase64('2WEuykvYBxHGT2RCAoVrsPnkUl+T/tOQZbliln7bNmM='),
 		});
-		const { mainKey } = await keystore.unlockPrf(
-			privateDataV0,
-			credential1,
-			async () => false,
-		);
+		const { mainKey } = await keystore.unlockPrf(privateDataV0, credential1, async () => false);
 
 		const credential2 = mockPrfCredential({
 			id: fromBase64('iy755++V64pc9quxa20eVs2mwwwsJcbmlql0OKHMpA1w/hWAlMIPjosYmgJuh0Y+'),
@@ -358,7 +366,9 @@ describe('The keystore', () => {
 			prfOutput: fromBase64('KAqXsQ2N9iGOvi+oWj2j7YNNmB2XSlawtCfoShzFeh0='),
 		});
 
-		const impostorMainKeyPlaceholder = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ["encrypt"]);
+		const impostorMainKeyPlaceholder = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+			'encrypt',
+		]);
 		const prfKey2 = await keystore.createPrfKey(
 			credential2,
 			new Uint8Array([]), // Ignored by mockPrfCredential
@@ -376,11 +386,11 @@ describe('The keystore', () => {
 
 		await asyncAssertThrows(
 			() => keystore.unlockPrf(privateDataV0, credential2, async () => false),
-			"Expected unknown prfKey2 to fail to decrypt container",
+			'Expected unknown prfKey2 to fail to decrypt container',
 		);
 		await asyncAssertThrows(
 			() => keystore.unlockPrf(privateDataV0, credential3, async () => false),
-			"Expected unknown prfKey3 to fail to decrypt container",
+			'Expected unknown prfKey3 to fail to decrypt container',
 		);
 
 		const injectedPrivateData = {
@@ -390,11 +400,11 @@ describe('The keystore', () => {
 
 		await asyncAssertThrows(
 			() => keystore.unlockPrf(injectedPrivateData, credential2, async () => false),
-			"Expected injected prfKey2 to fail to decrypt container",
+			'Expected injected prfKey2 to fail to decrypt container',
 		);
 		await asyncAssertThrows(
 			() => keystore.unlockPrf(injectedPrivateData, credential3, async () => false),
-			"Expected unknown prfKey3 to fail to decrypt container",
+			'Expected unknown prfKey3 to fail to decrypt container',
 		);
 
 		// Make a legitimate (modeled by knowing mainKey in this call) change (no-op
@@ -409,30 +419,37 @@ describe('The keystore', () => {
 		// is unauthenticated, then this includes the impostor prfKey2 injected by
 		// the attacker. This attack works on v0 containers whose prfKeys are not
 		// integrity protected.
-		const [privateData2,] = await keystore.updatePrivateData(
+		const [privateData2] = await keystore.updatePrivateData(
 			[injectedPrivateData, mainKey],
-			async privateData => privateData,
+			async (privateData) => privateData,
 		);
 
 		await keystore.unlockPrf(privateData2, credential2, async () => false);
 		await asyncAssertThrows(
 			() => keystore.unlockPrf(privateData2, credential3, async () => false),
-			"Expected unknown prfKey3 to fail to decrypt re-encrypted container",
+			'Expected unknown prfKey3 to fail to decrypt re-encrypted container',
 		);
 
-		function reassemblePrivateDataWithPrfKeys(original: string, injectPrfKeys: WebauthnPrfEncryptionKeyInfoV2[]): string {
+		function reassemblePrivateDataWithPrfKeys(
+			original: string,
+			injectPrfKeys: WebauthnPrfEncryptionKeyInfoV2[],
+		): string {
 			const originalHeader = jose.decodeProtectedHeader(original);
-			const tail = privateData2.split(".").slice(1);
+			const tail = privateData2.split('.').slice(1);
 			return [
-				toBase64Url(new TextEncoder().encode(JSON.stringify({
-					...originalHeader,
-					"org.wwwallet": {
-						...(originalHeader["org.wwwallet"] as any),
-						prfKeys: stringifyTaggedBinary([...((originalHeader["org.wwwallet"] as any).prfKeys), ...injectPrfKeys]),
-					},
-				}))),
+				toBase64Url(
+					new TextEncoder().encode(
+						JSON.stringify({
+							...originalHeader,
+							'org.wwwallet': {
+								...(originalHeader['org.wwwallet'] as any),
+								prfKeys: stringifyTaggedBinary([...(originalHeader['org.wwwallet'] as any).prfKeys, ...injectPrfKeys]),
+							},
+						}),
+					),
+				),
 				...tail,
-			].join(".");
+			].join('.');
 		}
 
 		const reassembledPrivateData2 = reassemblePrivateDataWithPrfKeys(privateData2, []);
@@ -446,24 +463,24 @@ describe('The keystore', () => {
 		{
 			const err = await asyncAssertThrows(
 				() => keystore.unlockPrf(injectedPrivateData2, credential1, async () => false),
-				"Expected honest decryption with credential1 to fail with injected prfKey3",
+				'Expected honest decryption with credential1 to fail with injected prfKey3',
 			);
 			assert.instanceOf(err, jose.errors.JWEDecryptionFailed);
 		}
 		{
 			const err = await asyncAssertThrows(
 				() => keystore.unlockPrf(injectedPrivateData2, credential2, async () => false),
-				"Expected malicious decryption with credential2 to fail with injected prfKey3",
+				'Expected malicious decryption with credential2 to fail with injected prfKey3',
 			);
 			assert.instanceOf(err, jose.errors.JWEDecryptionFailed);
 		}
 		{
 			const err = await asyncAssertThrows(
 				() => keystore.unlockPrf(injectedPrivateData2, credential3, async () => false),
-				"Expected malicious decryption with credential3 to fail with injected prfKey3",
+				'Expected malicious decryption with credential3 to fail with injected prfKey3',
 			);
 			assert.instanceOf(err, DOMException);
-			assert.strictEqual(err.name, "OperationError");
+			assert.strictEqual(err.name, 'OperationError');
 		}
 	});
 });
