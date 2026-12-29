@@ -67,7 +67,7 @@ export const CredentialsContextProvider = ({ children }: React.PropsWithChildren
 
 	useEffect(() => {
 		if (httpProxy && helper) {
-			if (prevIsLoggedIn.current === false && isLoggedIn === true) {
+			if (prevIsLoggedIn.current !== true && isLoggedIn === true) {
 				console.log('[CredentialsContext] Detected login transition, initializing without cache');
 				initializeEngine(false);
 			} else if (isLoggedIn) {
