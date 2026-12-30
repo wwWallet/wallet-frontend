@@ -12,7 +12,9 @@ export default function FadeInContentTransition({
 	const nodeRef = useRef(null);
 	return (
 		<CSSTransition appear in={true} timeout={400} classNames="content-fade-in" nodeRef={nodeRef} key={reanimateKey}>
-			<div ref={nodeRef}>{children}</div>
+			<div ref={nodeRef} className="relative">
+				{children}
+			</div>
 		</CSSTransition>
 	);
 }

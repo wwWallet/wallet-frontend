@@ -10,7 +10,7 @@ export default function AuthPageLayout({ children, heading }: { children: React.
 	const screenType = useScreenType();
 
 	return (
-		<section className="bg-lm-gray-100 dark:bg-dm-gray-900 min-h-dvh flex flex-col">
+		<section className="min-h-dvh flex flex-col">
 			{config.SHOW_PWA_INSTALL_PROMPT && screenType !== 'desktop' && <PWAInstallPrompt />}
 
 			<div className="grow flex flex-col items-center justify-center px-6 py-8">
